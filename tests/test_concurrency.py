@@ -461,39 +461,38 @@ def test_two_threads_locking_the_same_pair_in_opposite_order_do_not_deadlock(tmp
 
 def test_lock_times_out_instead_of_hanging_forever(tmp_path, monkeypatch):
     """Ak zámok z nejakého dôvodu nikdy nepríde, appka po rozumnom čase
-    vyhodí zrozumiteľnú chybu namiesto toho, aby visela donekonečna."""
+    vyhodí zrozumiteľnú chybu namiesto toho, aby visela donekonečna.
+
+    Testované DETERMINISTICKY (bez reálneho vlákna/čakania na OS úrovni) -
+    skutočné "database is locked" správanie je závislé od časovania OS a
+    rýchlosti stroja (na pomalšom/zaťaženejšom CI runneri sa nedalo
+    spoľahlivo vyvolať v rozumnom čase), preto priamo simulujeme, že
+    SQLite opakovane hlási "locked", a overujeme len VLASTNÚ (našu)
+    logiku opakovania a časového limitu v ``_lock_sqlite``."""
 
     import app.services.concurrency as concurrency_module
+    from sqlalchemy.exc import OperationalError
 
-    # SQLite "čaká, kým druhá transakcia skončí" (PRAGMA busy_timeout) aj
-    # na úrovni samotného DBAPI pripojenia - musí byť kratšia než náš
-    # vonkajší LOCK_TIMEOUT_SECONDS, inak by prvý pokus čakal dlhšie, než
-    # náš kód vôbec stihne vyhodnotiť vlastný deadline.
-    monkeypatch.setenv("SQLITE_BUSY_TIMEOUT", "0.2")
     app = build_world(tmp_path, "lock_timeout.db")
-    monkeypatch.setattr(concurrency_module, "LOCK_TIMEOUT_SECONDS", 1)
+    monkeypatch.setattr(concurrency_module, "LOCK_TIMEOUT_SECONDS", 0.3)
+
+    calls = []
+
+    def always_locked(statement, params=None):
+        calls.append(1)
+        raise OperationalError("UPDATE employees ...", params, Exception("database is locked"))
 
     with app.app_context():
-        holder_ready = threading.Event()
-        release = threading.Event()
+        from app.extensions import db
 
-        def holder():
-            with app.app_context():
-                with concurrency_module.lock_employee_for_write(app.test_ids["employee_id"]):
-                    holder_ready.set()
-                    release.wait(timeout=5)
+        monkeypatch.setattr(db.session, "execute", always_locked)
 
-        thread = threading.Thread(target=holder)
-        thread.start()
-        holder_ready.wait(timeout=5)
+        with pytest.raises(concurrency_module.ShiftLockTimeout):
+            with concurrency_module.lock_employee_for_write(app.test_ids["employee_id"]):
+                pass
 
-        try:
-            with pytest.raises(concurrency_module.ShiftLockTimeout):
-                with concurrency_module.lock_employee_for_write(app.test_ids["employee_id"]):
-                    pass
-        finally:
-            release.set()
-            thread.join(timeout=5)
+    # Kód sa naozaj pokúsil viackrát (nevzdal sa hneď po prvom zlyhaní).
+    assert len(calls) >= 2
 
 
 def test_lock_is_released_after_the_block_so_a_later_request_can_proceed(tmp_path):

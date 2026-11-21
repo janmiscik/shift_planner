@@ -177,12 +177,31 @@ def csrf_from(html):
 
 
 def login(app, username):
+    # Táto matica robí stovky prihlásení v module-scoped appke, ktorá
+    # zdieľa jeden LoginThrottle objekt (limit pokusov o heslo) - aby ho
+    # samotné TESTOVANIE nemohlo nikdy vyčerpať, pred každým prihlásením
+    # vynulujeme počítadlo pre túto (IP, meno) dvojicu aj pre samotnú IP.
+    with app.app_context():
+        from flask import current_app
+
+        throttle = current_app.extensions["login_throttle"]
+        throttle.record_success("127.0.0.1", username.strip().lower())
+
     client = app.test_client()
     token = csrf_from(client.get("/login").get_data(as_text=True))
     response = client.post(
         "/login", data={"csrf_token": token, "username": username, "password": PASSWORD}
     )
-    assert response.status_code == 302, username
+
+    if response.status_code != 302:
+        detail = re.sub(r"\s+", " ", response.get_data(as_text=True))
+        flash_start = detail.find("flash-message")
+        hint = detail[flash_start:flash_start + 300] if flash_start != -1 else detail[:300]
+
+        raise AssertionError(
+            f"prihlásenie '{username}' zlyhalo: status={response.status_code}, "
+            f"obsah stránky (okolie flash správy): {hint!r}"
+        )
 
     return client
 
