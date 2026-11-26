@@ -26,6 +26,18 @@ if TEST_DATABASE_URL:
     _previous_apps = []
 
     def _create_app_on_postgres(database_path=None, **options):
+        if database_path is not None:
+            # Test si EXPLICITNE žiada vlastnú, izolovanú databázu (napr.
+            # matica izolácie pobočiek, testy súbežnosti, viacero appiek v
+            # jednom teste) - to treba rešpektovať a NEPRESMEROVAŤ na
+            # zdieľanú PostgreSQL databázu. Inak by každé ďalšie
+            # create_app() volanie (čo i len z iného testu v tom istom
+            # module) vymazalo (DROP SCHEMA) dáta, ktoré si vytvoril
+            # predošlý test - presne to spôsobovalo, že v postgres CI
+            # jobe "zmizli" používatelia vytvorení v module-scoped
+            # fixture uprostred behu.
+            return _original_create_app(database_path=database_path, **options)
+
         from app.extensions import db
 
         # Uvoľni spojenia z predchádzajúcich testov (PostgreSQL má
