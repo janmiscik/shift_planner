@@ -161,6 +161,10 @@ def create_app(database_path=None, production=None):
 
     app.extensions["login_throttle"] = LoginThrottle.from_env()
 
+    from app.web.rate_limit import init_rate_limiters
+
+    init_rate_limiters(app)
+
     init_audit()
     app.jinja_env.filters["local_time"] = to_local
 
