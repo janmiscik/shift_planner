@@ -124,6 +124,18 @@ def fast_password_hashing():
     patcher.undo()
 
 
+@pytest.fixture(autouse=True)
+def disable_rate_limiting_by_default(monkeypatch):
+    """Rate limiter (app/web/rate_limit.py) je v produkcii zámerne
+    prísny - veľa existujúcich testov (napr. matica izolácie pobočiek)
+    však zámerne robí desiatky rýchlych požiadaviek v rámci JEDNÉHO
+    testu, čo nesúvisí s testovaním rate limitu samotného. Preto je v
+    testoch predvolene VYPNUTÝ; testy v tests/test_rate_limit.py si ho
+    explicitne zapnú, keď ho chcú overiť."""
+
+    monkeypatch.setenv("RATE_LIMIT_DISABLED", "1")
+
+
 def pytest_collection_modifyitems(config, items):
     if not TEST_DATABASE_URL:
         return

@@ -57,6 +57,9 @@ def test_retry_after_is_positive_and_sane():
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
+    # Globálne (pre všetky ostatné testy) je rate limiter vypnutý - pozri
+    # tests/conftest.py. Tu ho explicitne zapneme, aby sme ho mohli overiť.
+    monkeypatch.setenv("RATE_LIMIT_DISABLED", "0")
     monkeypatch.setenv("RATE_LIMIT_WRITE_LIMIT", "2")
     monkeypatch.setenv("RATE_LIMIT_WRITE_WINDOW_SECONDS", "60")
     monkeypatch.setenv("RATE_LIMIT_API_LIMIT", "2")
