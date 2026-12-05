@@ -44,11 +44,11 @@
 
                 {% for employee in employees %}
 
-                    {% if employee.active or employee.id == absence[1] %}
+                    {% if employee.active or employee.id == absence.employee_id %}
 
                         <option
                             value="{{ employee.id }}"
-                            {% if (form.employee_id.data if form.employee_id.data is not none else absence[1]) == employee.id %}
+                            {% if (form.employee_id.data if form.employee_id.data is not none else absence.employee_id) == employee.id %}
                                 selected
                             {% endif %}
                         >

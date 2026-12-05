@@ -142,7 +142,7 @@ def add_absence_page():
 def edit_absence_page(absence_id):
     absence = get_absence(absence_id)
 
-    if absence is None or not _employee_in_access(absence[1]):
+    if absence is None or not _employee_in_access(absence.employee_id):
         return "Neprítomnosť neexistuje.", 404
 
     access = accessible_branch_ids(current_user)
@@ -153,11 +153,11 @@ def edit_absence_page(absence_id):
     form.employee_id.choices = _active_employee_choices(access)
 
     if request.method == "GET":
-        form.employee_id.data = absence[1]
-        form.absence_type.data = absence[2]
-        form.start_date.data = date.fromisoformat(absence[3])
-        form.end_date.data = date.fromisoformat(absence[4])
-        form.note.data = absence[5]
+        form.employee_id.data = absence.employee_id
+        form.absence_type.data = absence.absence_type
+        form.start_date.data = date.fromisoformat(absence.start_date)
+        form.end_date.data = date.fromisoformat(absence.end_date)
+        form.note.data = absence.note
 
         return render_template(
             "edit_absence.html",

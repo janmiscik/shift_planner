@@ -3,6 +3,16 @@
 Kalendár zmien pri validácii smeny (``shift_service.validate_shift``)
 automaticky zohľadňuje schválené neprítomnosti - zamestnancovi sa
 nedá naplánovať smena na deň, kedy má neprítomnosť.
+
+Dotazy vracajú SQLAlchemy ``Row`` s pomenovanými poľami (používaj názvy,
+nie indexy). Tvary sú tri:
+  - zoznamy (``get_absences``, ``get_absences_in_range``,
+    ``get_absences_by_employee``): ``id``, ``first_name``, ``last_name``,
+    ``employee_id``, ``absence_type``, ``start_date``, ``end_date``, ``note``,
+  - jedna neprítomnosť (``get_absence``): ``id``, ``employee_id``,
+    ``absence_type``, ``start_date``, ``end_date``, ``note``,
+  - neprítomnosť v daný deň (``get_employee_absence_on_date``): ``id``,
+    ``absence_type``, ``start_date``, ``end_date``.
 """
 
 from datetime import datetime, timezone

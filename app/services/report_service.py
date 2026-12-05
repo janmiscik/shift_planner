@@ -201,17 +201,17 @@ def build_hours_report(year, month, branch_ids=None, only_published=False):
         )
 
     for absence in get_absences_in_range(first_iso, last_iso, branch_ids):
-        employee_id = absence[3]
+        employee_id = absence.employee_id
 
         if employee_id not in employees:
             continue
 
-        start = max(date.fromisoformat(absence[5]), first_day)
-        end = min(date.fromisoformat(absence[6]), last_day)
+        start = max(date.fromisoformat(absence.start_date), first_day)
+        end = min(date.fromisoformat(absence.end_date), last_day)
         days = working_days_between(start, end)
 
         row = row_for(employee_id)
-        key = absence[4] if absence[4] in ABSENCE_COLUMNS else None
+        key = absence.absence_type if absence.absence_type in ABSENCE_COLUMNS else None
 
         if key:
             row.absence_days[key] += days

@@ -89,40 +89,40 @@
 
                         <td>
                             <strong>
-                                {{ absence[1] }} {{ absence[2] }}
+                                {{ absence.first_name }} {{ absence.last_name }}
                             </strong>
                         </td>
 
                         <td>
                             <span class="status-inactive">
-                                {{ absence[4] }}
+                                {{ absence.absence_type }}
                             </span>
                         </td>
 
                         <td>
-                            {{ absence[5] }}
+                            {{ absence.start_date }}
                         </td>
 
                         <td>
-                            {{ absence[6] }}
+                            {{ absence.end_date }}
                         </td>
 
                         <td>
-                            {{ absence[7] or "—" }}
+                            {{ absence.note or "—" }}
                         </td>
 
                         <td class="actions">
 
                             <a
                                 class="btn btn-small"
-                                href="/absences/edit/{{ absence[0] }}"
+                                href="/absences/edit/{{ absence.id }}"
                             >
                                 ✏️ Upraviť
                             </a>
 
                             <form
                                 method="POST"
-                                action="/absences/delete/{{ absence[0] }}"
+                                action="/absences/delete/{{ absence.id }}"
                                 data-confirm="Naozaj chceš túto absenciu zmazať?"
                             >
 

@@ -295,7 +295,7 @@ def validate_shift(
     if absence is not None:
         errors.append(
             f"Zamestnanec má na tento deň schválenú neprítomnosť "
-            f"({absence[1]})."
+            f"({absence.absence_type})."
         )
 
     employee = get_employee(employee_id)

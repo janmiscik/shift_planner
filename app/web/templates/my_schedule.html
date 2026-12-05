@@ -144,12 +144,12 @@
                     <tr>
                         <td>
                             <span class="status-inactive">
-                                {{ absence[4] }}
+                                {{ absence.absence_type }}
                             </span>
                         </td>
-                        <td>{{ absence[5] }}</td>
-                        <td>{{ absence[6] }}</td>
-                        <td>{{ absence[7] or "—" }}</td>
+                        <td>{{ absence.start_date }}</td>
+                        <td>{{ absence.end_date }}</td>
+                        <td>{{ absence.note or "—" }}</td>
                     </tr>
 
                 {% endfor %}

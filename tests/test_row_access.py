@@ -76,7 +76,58 @@ def test_department_rows_have_named_fields_in_the_documented_order(app):
     assert [r.id for r in get_departments()] == [department_id]
 
 
-@pytest.mark.parametrize("variable", ["employee", "department"])
+def test_absence_rows_have_named_fields_for_every_query_shape(app):
+    from app.services.absence_service import (
+        add_absence,
+        get_absence,
+        get_absences,
+        get_absences_by_employee,
+        get_absences_in_range,
+        get_employee_absence_on_date,
+    )
+    from app.services.employee_service import add_employee
+
+    employee_id = add_employee("Anna", "Nováková", "Predavač", 40)
+    add_absence(employee_id, "Dovolenka", "2026-12-10", "2026-12-12", "poznámka")
+
+    list_fields = (
+        "id",
+        "first_name",
+        "last_name",
+        "employee_id",
+        "absence_type",
+        "start_date",
+        "end_date",
+        "note",
+    )
+
+    for rows in (
+        get_absences(),
+        get_absences_by_employee(employee_id),
+        get_absences_in_range("2026-12-01", "2026-12-31"),
+    ):
+        assert len(rows) == 1 and rows[0]._fields == list_fields
+        assert rows[0].first_name == "Anna" and rows[0].note == "poznámka"
+        assert rows[0].employee_id == employee_id
+
+    one = get_absence(get_absences()[0].id)
+    assert one._fields == (
+        "id",
+        "employee_id",
+        "absence_type",
+        "start_date",
+        "end_date",
+        "note",
+    )
+    assert one.employee_id == employee_id and one.absence_type == "Dovolenka"
+
+    on_date = get_employee_absence_on_date(employee_id, "2026-12-11")
+    assert on_date._fields == ("id", "absence_type", "start_date", "end_date")
+    assert on_date.absence_type == "Dovolenka"
+    assert get_employee_absence_on_date(employee_id, "2026-12-20") is None
+
+
+@pytest.mark.parametrize("variable", ["employee", "department", "absence"])
 def test_no_index_access_on_rows_in_code_and_templates(variable):
     pattern = re.compile(rf"\b{variable}\[\d+\]")
     root = pathlib.Path("app")
