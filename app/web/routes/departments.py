@@ -91,8 +91,8 @@ def edit_department_page(department_id):
     form = DepartmentForm()
 
     if request.method == "GET":
-        form.name.data = department[1]
-        form.min_staff.data = department[3]
+        form.name.data = department.name
+        form.min_staff.data = department.min_staff
 
     if form.validate_on_submit():
         updated = update_department(
@@ -127,7 +127,7 @@ def toggle_department_page(department_id):
     if department is None:
         return "Oddelenie neexistuje.", 404
 
-    new_status = 0 if department[2] else 1
+    new_status = 0 if department.active else 1
     set_department_active(department_id, new_status)
 
     return redirect("/departments")

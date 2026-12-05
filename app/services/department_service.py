@@ -1,7 +1,9 @@
 """Služby pre prácu s oddeleniami.
 
-Riadky oddelenia (``get_department`` / ``get_departments``) majú tvar:
-(id, názov, aktívne, min_staff, branch_id, názov pobočky).
+Riadky oddelenia (``get_department`` / ``get_departments``) sú
+SQLAlchemy ``Row`` s pomenovanými poľami: ``id``, ``name``, ``active``,
+``min_staff``, ``branch_id``, ``branch_name``. Používaj názvy
+(``department.active``), nie indexy.
 Názov oddelenia je jedinečný v rámci pobočky.
 """
 
@@ -61,7 +63,7 @@ def _department_columns():
         Department.active,
         Department.min_staff,
         Department.branch_id,
-        Branch.name,
+        Branch.name.label("branch_name"),
     )
 
 

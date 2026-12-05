@@ -68,9 +68,9 @@ def _employee_in_access(employee_id):
 
 def _active_department_choices(branch_ids=None):
     return [
-        (department[0], department[1])
+        (department.id, department.name)
         for department in get_departments(branch_ids)
-        if department[2]
+        if department.active
     ]
 
 

@@ -370,8 +370,8 @@ def add_employee_department_page(employee_id):
 
         if (
             department is None
-            or not department[2]
-            or department[4] != employee.branch_id
+            or not department.active
+            or department.branch_id != employee.branch_id
         ):
             flash(
                 "Neaktívne oddelenie nie je možné priradiť zamestnancovi.",
@@ -455,8 +455,8 @@ def edit_employee_department_page(employee_id, assignment_id):
 
         if (
             department is None
-            or not department[2]
-            or department[4] != employee.branch_id
+            or not department.active
+            or department.branch_id != employee.branch_id
         ):
             flash(
                 "Neaktívne oddelenie nie je možné priradiť zamestnancovi.",

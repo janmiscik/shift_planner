@@ -7,6 +7,7 @@ import re
 
 import pytest
 
+from app.services.department_service import add_department, get_department, get_departments
 from app.services.employee_service import get_employee, get_employees
 from app.web.app import create_app
 
@@ -51,8 +52,33 @@ def test_employee_rows_have_named_fields_in_the_documented_order(app):
     assert [r.id for r in get_employees()] == [employee_id]
 
 
-def test_no_index_access_on_employee_rows_in_code_and_templates():
-    pattern = re.compile(r"\bemployee\[\d+\]")
+DEPARTMENT_FIELDS = (
+    "id",
+    "name",
+    "active",
+    "min_staff",
+    "branch_id",
+    "branch_name",
+)
+
+
+def test_department_rows_have_named_fields_in_the_documented_order(app):
+    department_id = add_department("Pokladňa")
+
+    row = get_department(department_id)
+
+    assert row._fields == DEPARTMENT_FIELDS
+    assert row.name == "Pokladňa" and row.active == 1
+    assert row.branch_name and row.branch_id
+
+    # indexy fungujú ďalej (staré testy a kód)
+    assert row[1] == row.name and row[5] == row.branch_name
+    assert [r.id for r in get_departments()] == [department_id]
+
+
+@pytest.mark.parametrize("variable", ["employee", "department"])
+def test_no_index_access_on_rows_in_code_and_templates(variable):
+    pattern = re.compile(rf"\b{variable}\[\d+\]")
     root = pathlib.Path("app")
 
     offenders = [

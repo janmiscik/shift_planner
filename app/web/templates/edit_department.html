@@ -13,7 +13,7 @@
 
         <p>
             Úprava názvu pracovného oddelenia
-            — pobočka: <strong>{{ department[5] }}</strong>
+            — pobočka: <strong>{{ department.branch_name }}</strong>
         </p>
     </div>
 
@@ -37,7 +37,7 @@
                 type="text"
                 id="name"
                 name="name"
-                value="{{ form.name.data if form.name.data is not none else department[1] }}"
+                value="{{ form.name.data if form.name.data is not none else department.name }}"
                 required
             >
 

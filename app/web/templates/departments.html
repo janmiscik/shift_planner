@@ -62,26 +62,26 @@
                     <tr>
 
                         <td>
-                            #{{ department[0] }}
+                            #{{ department.id }}
                         </td>
 
                         <td>
                             <strong>
-                                {{ department[1] }}
+                                {{ department.name }}
                             </strong>
                         </td>
 
                         <td>
-                            {{ department[3] if department[3] is not none else "—" }}
+                            {{ department.min_staff if department.min_staff is not none else "—" }}
                         </td>
 
                         {% if branches|length > 1 %}
-                            <td>{{ department[5] }}</td>
+                            <td>{{ department.branch_name }}</td>
                         {% endif %}
 
                         <td>
 
-                            {% if department[2] %}
+                            {% if department.active %}
 
                                 <span class="status-active">
                                     Aktívne
@@ -102,21 +102,21 @@
 
                             <a
                                 class="btn btn-small"
-                                href="/departments/edit/{{ department[0] }}"
+                                href="/departments/edit/{{ department.id }}"
                             >
                                 ✏️ Upraviť
                             </a>
 
                             <form
                                 method="POST"
-                                action="/departments/toggle/{{ department[0] }}"
+                                action="/departments/toggle/{{ department.id }}"
                                 data-confirm="Naozaj chceš zmeniť stav tohto oddelenia?"
                             >
 
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
 
-                                {% if department[2] %}
+                                {% if department.active %}
 
                                     <button
                                         type="submit"
