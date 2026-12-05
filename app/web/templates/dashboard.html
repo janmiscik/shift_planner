@@ -100,20 +100,20 @@
 
                         <td>
                             <strong>
-                                {{ shift[1] }} {{ shift[2] }}
+                                {{ shift.first_name }} {{ shift.last_name }}
                             </strong>
                         </td>
 
                         <td>
-                            {{ shift[3] }}
+                            {{ shift.shift_date }}
                         </td>
 
                         <td>
-                            {{ shift[4] }} – {{ shift[5] }}
+                            {{ shift.start_time }} – {{ shift.end_time }}
                         </td>
 
                         <td>
-                            {{ shift[6] }}
+                            {{ shift.shift_type }}
                         </td>
 
                     </tr>

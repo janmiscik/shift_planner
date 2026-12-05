@@ -39,12 +39,12 @@ def build_calendar_days(year, month):
 
 
 def group_shifts_by_date(shifts):
-    """Zoskupí smeny podľa dátumu (shift[3]) pre rýchle vykreslenie."""
+    """Zoskupí smeny podľa dátumu (shift.shift_date) pre rýchle vykreslenie."""
 
     shifts_by_date = {}
 
     for shift in shifts:
-        shifts_by_date.setdefault(shift[3], []).append(shift)
+        shifts_by_date.setdefault(shift.shift_date, []).append(shift)
 
     return shifts_by_date
 

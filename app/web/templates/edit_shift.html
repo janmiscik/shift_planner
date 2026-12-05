@@ -45,7 +45,7 @@
 
                         <option
                             value="{{ employee.id }}"
-                            {% if (form.employee_id.data if form.employee_id.data is not none else shift[1]) == employee.id %}
+                            {% if (form.employee_id.data if form.employee_id.data is not none else shift.employee_id) == employee.id %}
                                 selected
                             {% endif %}
                         >
@@ -105,7 +105,7 @@
                 type="date"
                 id="shift_date"
                 name="shift_date"
-                value="{{ form.shift_date.data.isoformat() if form.shift_date.data else shift[2] }}"
+                value="{{ form.shift_date.data.isoformat() if form.shift_date.data else shift.shift_date }}"
                 required
             >
 
@@ -126,7 +126,7 @@
                 type="time"
                 id="start_time"
                 name="start_time"
-                value="{{ form.start_time.data.strftime('%H:%M') if form.start_time.data else shift[3] }}"
+                value="{{ form.start_time.data.strftime('%H:%M') if form.start_time.data else shift.start_time }}"
                 required
             >
 
@@ -147,7 +147,7 @@
                 type="time"
                 id="end_time"
                 name="end_time"
-                value="{{ form.end_time.data.strftime('%H:%M') if form.end_time.data else shift[4] }}"
+                value="{{ form.end_time.data.strftime('%H:%M') if form.end_time.data else shift.end_time }}"
                 required
             >
 
@@ -179,7 +179,7 @@
 
                     <option
                         value="{{ value }}"
-                        {% if (form.shift_type.data if form.shift_type.data else shift[5]) == value %}
+                        {% if (form.shift_type.data if form.shift_type.data else shift.shift_type) == value %}
                             selected
                         {% endif %}
                     >
@@ -268,7 +268,7 @@ async function loadDepartments(employeeId, selectedDepartmentId) {
 
 document.addEventListener("DOMContentLoaded", () => {
     const employeeSelect = document.getElementById("employee_id");
-    loadDepartments(employeeSelect.value, "{{ form.department_id.data or shift[6] or '' }}");
+    loadDepartments(employeeSelect.value, "{{ form.department_id.data or shift.department_id or '' }}");
 });
 </script>
 

@@ -164,12 +164,12 @@ def build_hours_report(year, month, branch_ids=None, only_published=False):
     details = []
 
     for shift in shifts:
-        employee_id = shift[7]
+        employee_id = shift.employee_id
 
         if employee_id not in employees:
             continue
 
-        split = split_shift_hours(shift[3], shift[4], shift[5])
+        split = split_shift_hours(shift.shift_date, shift.start_time, shift.end_time)
         row = row_for(employee_id)
 
         row.shifts += 1
@@ -179,24 +179,24 @@ def build_hours_report(year, month, branch_ids=None, only_published=False):
         row.sunday += split["sunday"]
         row.holiday += split["holiday"]
 
-        shift_day = date.fromisoformat(shift[3])
+        shift_day = date.fromisoformat(shift.shift_date)
 
         details.append(
             {
                 "name": row.name,
                 "branch_name": row.branch_name,
-                "date": shift[3],
+                "date": shift.shift_date,
                 "weekday": WEEKDAY_SHORT[shift_day.weekday()],
-                "start": shift[4],
-                "end": shift[5],
+                "start": shift.start_time,
+                "end": shift.end_time,
                 "hours": split["total"],
                 "night": split["night"],
                 "saturday": split["saturday"],
                 "sunday": split["sunday"],
                 "holiday": split["holiday"],
-                "shift_type": shift[6],
-                "department": shift[9] or "",
-                "status": "koncept" if shift[0] in draft_ids else "zverejnená",
+                "shift_type": shift.shift_type,
+                "department": shift.department_name or "",
+                "status": "koncept" if shift.id in draft_ids else "zverejnená",
             }
         )
 

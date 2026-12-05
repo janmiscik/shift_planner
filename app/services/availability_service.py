@@ -380,20 +380,31 @@ def shift_conflicts(employee_id, shift_date, start_time, end_time, rules=None):
 
 
 def conflicts_for_shifts(shift_rows, from_date=None):
-    """``{id smeny: [popisy]}`` pre riadky zo ``shift_service`` (0 = id,
-    3 = dátum, 4 = začiatok, 5 = koniec, 7 = zamestnanec); len smeny od
-    ``from_date`` (ISO text) a len tie, ktoré majú konflikt."""
+    """``{id smeny: [popisy]}`` pre riadky zo ``shift_service`` (polia
+    ``id``, ``shift_date``, ``start_time``, ``end_time``,
+    ``employee_id``); len smeny od ``from_date`` (ISO text) a len tie,
+    ktoré majú konflikt."""
 
-    rows = [row for row in shift_rows if from_date is None or row[3] >= from_date]
-    rules = rules_for_employees({row[7] for row in rows})
+    rows = [
+        row
+        for row in shift_rows
+        if from_date is None or row.shift_date >= from_date
+    ]
+    rules = rules_for_employees({row.employee_id for row in rows})
 
     result = {}
 
     for row in rows:
-        conflicts = shift_conflicts(row[7], row[3], row[4], row[5], rules=rules[row[7]])
+        conflicts = shift_conflicts(
+            row.employee_id,
+            row.shift_date,
+            row.start_time,
+            row.end_time,
+            rules=rules[row.employee_id],
+        )
 
         if conflicts:
-            result[row[0]] = conflicts
+            result[row.id] = conflicts
 
     return result
 

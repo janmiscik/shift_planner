@@ -88,15 +88,15 @@
                 {% for shift in shifts %}
 
                     <tr>
-                        <td>{{ shift[3] }}</td>
-                        <td>{{ shift[4] }}</td>
-                        <td>{{ shift[5] }}</td>
+                        <td>{{ shift.shift_date }}</td>
+                        <td>{{ shift.start_time }}</td>
+                        <td>{{ shift.end_time }}</td>
                         <td>
                             <span class="status-active">
-                                {{ shift[6] }}
+                                {{ shift.shift_type }}
                             </span>
                         </td>
-                        <td>{{ shift[9] or "—" }}</td>
+                        <td>{{ shift.department_name or "—" }}</td>
                     </tr>
 
                 {% endfor %}

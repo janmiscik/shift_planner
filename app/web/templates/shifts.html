@@ -81,31 +81,31 @@
 
                         <td>
                             <strong>
-                                {{ shift[1] }} {{ shift[2] }}
+                                {{ shift.first_name }} {{ shift.last_name }}
                             </strong>
                         </td>
 
                         <td>
-                            {{ shift[3] }}
+                            {{ shift.shift_date }}
                         </td>
 
                         <td>
-                            {{ shift[4] }}
+                            {{ shift.start_time }}
                         </td>
 
                         <td>
-                            {{ shift[5] }}
+                            {{ shift.end_time }}
                         </td>
 
                         <td>
 
-                            {% if shift[6] == "Ranná" %}
+                            {% if shift.shift_type == "Ranná" %}
 
                                 <span class="status-active">
-                                    {{ shift[6] }}
+                                    {{ shift.shift_type }}
                                 </span>
 
-                            {% elif shift[6] == "Medzismena" %}
+                            {% elif shift.shift_type == "Medzismena" %}
 
                                 <span
                                     style="
@@ -118,13 +118,13 @@
                                         font-weight: 800;
                                     "
                                 >
-                                    {{ shift[6] }}
+                                    {{ shift.shift_type }}
                                 </span>
 
                             {% else %}
 
                                 <span class="status-inactive">
-                                    {{ shift[6] }}
+                                    {{ shift.shift_type }}
                                 </span>
 
                             {% endif %}
@@ -133,7 +133,7 @@
 
                         <td>
 
-                            {% if shift[0] in draft_ids %}
+                            {% if shift.id in draft_ids %}
 
                                 <span class="status-inactive">
                                     Koncept
@@ -147,32 +147,32 @@
 
                             {% endif %}
 
-                            {% if availability_conflicts.get(shift[0]) %}
+                            {% if availability_conflicts.get(shift.id) %}
                                 <br>
                                 <small style="color: var(--flash-warning-text);">
                                     ⚠ Zamestnanec v tom čase nemôže:
-                                    {{ availability_conflicts[shift[0]]|join("; ") }}
+                                    {{ availability_conflicts[shift.id]|join("; ") }}
                                 </small>
                             {% endif %}
 
                         </td>
 
                         <td class="created-at">
-                            {{ shift[10] or "neznámy" }}
+                            {{ shift.created_at or "neznámy" }}
                         </td>
 
                         <td class="actions">
 
                             <a
                                 class="btn btn-small"
-                                href="/shifts/edit/{{ shift[0] }}"
+                                href="/shifts/edit/{{ shift.id }}"
                             >
                                 ✏️ Upraviť
                             </a>
 
                             <form
                                 method="POST"
-                                action="/shifts/delete/{{ shift[0] }}"
+                                action="/shifts/delete/{{ shift.id }}"
                                 data-confirm="Naozaj chceš túto smenu zmazať?"
                             >
 

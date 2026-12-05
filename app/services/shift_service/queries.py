@@ -1,4 +1,15 @@
-"""Čítanie smien z databázy (zoznamy, filtre, jednotlivé smeny)."""
+"""Čítanie smien z databázy (zoznamy, filtre, jednotlivé smeny).
+
+Riadky sú SQLAlchemy ``Row`` s pomenovanými poľami (používaj názvy, nie
+indexy). Tvary sú dva:
+  - zoznamy (``get_shifts``, ``get_shifts_in_range``,
+    ``get_shifts_by_employee``): ``id``, ``first_name``, ``last_name``,
+    ``shift_date``, ``start_time``, ``end_time``, ``shift_type``,
+    ``employee_id``, ``department_id``, ``department_name``,
+    ``created_at``,
+  - jedna smena (``get_shift``): ``id``, ``employee_id``, ``shift_date``,
+    ``start_time``, ``end_time``, ``shift_type``, ``department_id``.
+"""
 
 
 from sqlalchemy import select
@@ -18,7 +29,7 @@ def _shift_columns():
         Shift.shift_type,
         Shift.employee_id,
         Shift.department_id,
-        Department.name,
+        Department.name.label("department_name"),
         Shift.created_at,
     )
 
@@ -123,8 +134,8 @@ def filter_shifts_by_department(shifts, department_id):
     filtered = []
 
     for shift in shifts:
-        shift_department_id = shift[8]
-        employee_id = shift[7]
+        shift_department_id = shift.department_id
+        employee_id = shift.employee_id
 
         if shift_department_id == department_id:
             filtered.append(shift)

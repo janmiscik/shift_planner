@@ -124,7 +124,7 @@ def add_absence_page():
     conflicting_shifts = [
         shift
         for shift in get_shifts_by_employee(employee_id)
-        if start_date <= shift[3] <= end_date
+        if start_date <= shift.shift_date <= end_date
     ]
 
     if conflicting_shifts:

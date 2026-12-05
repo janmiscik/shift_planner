@@ -246,7 +246,7 @@ def api_shifts():
 
     if employee_id:
         shifts = [
-            shift for shift in shifts if shift[7] == employee_id
+            shift for shift in shifts if shift.employee_id == employee_id
         ]
 
     if department_id:
@@ -293,21 +293,21 @@ def api_move_shift(shift_id):
 
     shift = get_shift(shift_id)
 
-    if shift is None or not _employee_in_access(shift[1]):
+    if shift is None or not _employee_in_access(shift.employee_id):
         return jsonify({"error": "Smena neexistuje."}), 404
 
-    new_date = payload.get("shift_date", shift[2])
-    new_start = payload.get("start_time", shift[3])
-    new_end = payload.get("end_time", shift[4])
+    new_date = payload.get("shift_date", shift.shift_date)
+    new_start = payload.get("start_time", shift.start_time)
+    new_end = payload.get("end_time", shift.end_time)
 
     # Pozri poznámku o súbežnosti v app/web/routes/shifts.py.
-    with lock_employee_for_write(shift[1]):
+    with lock_employee_for_write(shift.employee_id):
         errors = validate_shift(
-            shift[1],
+            shift.employee_id,
             new_date,
             new_start,
             new_end,
-            department_id=shift[6],
+            department_id=shift.department_id,
             exclude_shift_id=shift_id,
         )
 
@@ -316,7 +316,7 @@ def api_move_shift(shift_id):
 
         move_shift(shift_id, new_date, new_start, new_end)
 
-    conflicts = shift_conflicts(shift[1], new_date, new_start, new_end)
+    conflicts = shift_conflicts(shift.employee_id, new_date, new_start, new_end)
 
     response = {"ok": True}
 

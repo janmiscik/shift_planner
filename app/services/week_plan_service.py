@@ -107,18 +107,18 @@ def entries_from_week(monday, branch_id):
     entries = []
 
     for shift in shifts:
-        shift_date = datetime.strptime(shift[3], "%Y-%m-%d").date()
+        shift_date = datetime.strptime(shift.shift_date, "%Y-%m-%d").date()
 
         entries.append(
             PlanEntry(
                 weekday=shift_date.weekday(),
-                employee_id=shift[7],
-                employee_name=f"{shift[1]} {shift[2]}",
-                start_time=shift[4],
-                end_time=shift[5],
-                shift_type=shift[6],
-                department_id=shift[8],
-                department_name=shift[9],
+                employee_id=shift.employee_id,
+                employee_name=f"{shift.first_name} {shift.last_name}",
+                start_time=shift.start_time,
+                end_time=shift.end_time,
+                shift_type=shift.shift_type,
+                department_id=shift.department_id,
+                department_name=shift.department_name,
             )
         )
 

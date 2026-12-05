@@ -229,7 +229,7 @@ def add_shift_page():
 def edit_shift_page(shift_id):
     shift = get_shift(shift_id)
 
-    if shift is None or not _employee_in_access(shift[1]):
+    if shift is None or not _employee_in_access(shift.employee_id):
         return "Smena neexistuje.", 404
 
     access = accessible_branch_ids(current_user)

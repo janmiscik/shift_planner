@@ -127,7 +127,71 @@ def test_absence_rows_have_named_fields_for_every_query_shape(app):
     assert get_employee_absence_on_date(employee_id, "2026-12-20") is None
 
 
-@pytest.mark.parametrize("variable", ["employee", "department", "absence"])
+def test_shift_rows_have_named_fields_for_both_query_shapes(app):
+    from app.services.employee_service import add_employee
+    from app.services.shift_service import (
+        add_shift,
+        get_shift,
+        get_shifts,
+        get_shifts_by_employee,
+        get_shifts_in_range,
+    )
+
+    employee_id = add_employee("Anna", "Nováková", "Predavač", 40)
+    department_id = add_department("Pokladňa")
+    shift_id = add_shift(
+        employee_id,
+        "2026-12-08",
+        "08:00",
+        "16:00",
+        "Ranná",
+        department_id=department_id,
+    )
+
+    list_fields = (
+        "id",
+        "first_name",
+        "last_name",
+        "shift_date",
+        "start_time",
+        "end_time",
+        "shift_type",
+        "employee_id",
+        "department_id",
+        "department_name",
+        "created_at",
+    )
+
+    for rows in (
+        get_shifts(),
+        get_shifts_by_employee(employee_id),
+        get_shifts_in_range("2026-12-01", "2026-12-31"),
+    ):
+        assert len(rows) == 1 and rows[0]._fields == list_fields
+        row = rows[0]
+        assert row.id == shift_id and row.employee_id == employee_id
+        assert row.first_name == "Anna" and row.shift_type == "Ranná"
+        assert row.department_id == department_id
+        assert row.department_name == "Pokladňa"
+        assert row.shift_date == "2026-12-08"
+        assert (row.start_time, row.end_time) == ("08:00", "16:00")
+
+    one = get_shift(shift_id)
+    assert one._fields == (
+        "id",
+        "employee_id",
+        "shift_date",
+        "start_time",
+        "end_time",
+        "shift_type",
+        "department_id",
+    )
+    assert one.employee_id == employee_id and one.department_id == department_id
+
+
+@pytest.mark.parametrize(
+    "variable", ["employee", "department", "absence", "shift"]
+)
 def test_no_index_access_on_rows_in_code_and_templates(variable):
     pattern = re.compile(rf"\b{variable}\[\d+\]")
     root = pathlib.Path("app")
