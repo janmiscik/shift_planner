@@ -648,6 +648,16 @@ def test_user_can_set_email_and_switch_notifications_off(ew):
 
     post(anna, "/account/settings", "/account/settings", {"email": " Nova.Anna@Firma.SK ", "notify_email": "on"})
 
+    # Nová adresa sa uloží až po potvrdení odkazom z e-mailu.
+    with ew.app_context():
+        user = get_user_by_username("emp_anna")
+        assert (user.email, user.notify_email) == ("anna@firma.sk", 1)
+
+    verify_mail = FakeSMTP.sent[-1]
+    assert verify_mail["To"] == "nova.anna@firma.sk"
+    link = re.search(r"https?://\S+/account/verify-email/\S+", verify_mail.get_content()).group(0)
+    anna.get(link[link.index("/account/verify-email/"):])
+
     with ew.app_context():
         user = get_user_by_username("emp_anna")
         assert (user.email, user.notify_email) == ("nova.anna@firma.sk", 1)
@@ -805,10 +815,14 @@ def test_email_changes_are_audited(ew):
     anna = login(ew, "emp_anna", "emppass12")
     post(anna, "/account/settings", "/account/settings", {"email": "nova@firma.sk"})
 
+    link = re.search(r"/account/verify-email/\S+", FakeSMTP.sent[-1].get_content()).group(0)
+    anna.get(link)
+
     with ew.app_context():
         summaries = [r.summary for r in db.session.query(AuditLog).filter(AuditLog.entity_type == "user")]
 
-    assert any("e-mail: anna@firma.sk → nova@firma.sk" in s and "upozornenia: zapnuté → vypnuté" in s for s in summaries)
+    assert any("upozornenia: zapnuté → vypnuté" in s for s in summaries)
+    assert any("e-mail: anna@firma.sk → nova@firma.sk" in s for s in summaries)
 
 
 # ---------------------------------------------------------------------
@@ -923,3 +937,138 @@ def test_email_migration_roundtrip_and_defaults(tmp_path):
 
         upgrade()
         assert "email_outbox" in sa.inspect(db.engine).get_table_names()
+
+
+# ---------------------------------------------------------------------
+# Overenie novej e-mailovej adresy
+# ---------------------------------------------------------------------
+
+def _verify_path(mail):
+    return re.search(r"/account/verify-email/\S+", mail.get_content()).group(0)
+
+
+def test_new_address_is_not_saved_until_confirmed(ew):
+    from app.services.auth_service import get_user_by_username
+
+    anna = login(ew, "emp_anna", "emppass12")
+    before = len(FakeSMTP.sent)
+
+    response = post(anna, "/account/settings", "/account/settings", {"email": "cudzia@firma.sk"}, follow=True)
+
+    assert "sme poslali potvrdzovací odkaz" in response.get_data(as_text=True)
+    assert len(FakeSMTP.sent) == before + 1
+    assert FakeSMTP.sent[-1]["To"] == "cudzia@firma.sk"
+
+    with ew.app_context():
+        assert get_user_by_username("emp_anna").email == "anna@firma.sk"
+
+
+def test_confirmation_link_saves_address(ew):
+    from app.services.auth_service import get_user_by_username
+
+    anna = login(ew, "emp_anna", "emppass12")
+    post(anna, "/account/settings", "/account/settings", {"email": "nova@firma.sk"})
+
+    response = anna.get(_verify_path(FakeSMTP.sent[-1]), follow_redirects=True)
+
+    assert "potvrdená a uložená" in response.get_data(as_text=True)
+
+    with ew.app_context():
+        assert get_user_by_username("emp_anna").email == "nova@firma.sk"
+
+
+def test_confirmation_link_works_only_for_its_account(ew):
+    from app.services.auth_service import get_user_by_username
+
+    anna = login(ew, "emp_anna", "emppass12")
+    post(anna, "/account/settings", "/account/settings", {"email": "nova@firma.sk"})
+    path = _verify_path(FakeSMTP.sent[-1])
+
+    dana = login(ew, "emp_dana", "emppass12")
+    response = dana.get(path, follow_redirects=True)
+
+    assert "patrí inému účtu" in response.get_data(as_text=True)
+
+    with ew.app_context():
+        assert get_user_by_username("emp_dana").email != "nova@firma.sk"
+
+
+def test_tampered_or_expired_token_is_rejected(ew, monkeypatch):
+    from app.services import email_service
+    from app.services.auth_service import get_user_by_username
+
+    anna = login(ew, "emp_anna", "emppass12")
+    post(anna, "/account/settings", "/account/settings", {"email": "nova@firma.sk"})
+    path = _verify_path(FakeSMTP.sent[-1])
+
+    response = anna.get(path + "x", follow_redirects=True)
+    assert "neplatný alebo vypršal" in response.get_data(as_text=True)
+
+    monkeypatch.setattr(email_service, "EMAIL_VERIFY_MAX_AGE_SECONDS", -1)
+    response = anna.get(path, follow_redirects=True)
+    assert "neplatný alebo vypršal" in response.get_data(as_text=True)
+
+    with ew.app_context():
+        assert get_user_by_username("emp_anna").email == "anna@firma.sk"
+
+
+def test_removing_address_needs_no_confirmation(ew):
+    from app.services.auth_service import get_user_by_username
+
+    anna = login(ew, "emp_anna", "emppass12")
+    before = len(FakeSMTP.sent)
+
+    post(anna, "/account/settings", "/account/settings", {"email": ""})
+
+    assert len(FakeSMTP.sent) == before
+
+    with ew.app_context():
+        assert get_user_by_username("emp_anna").email is None
+
+
+def test_same_address_and_preferences_need_no_confirmation(ew):
+    from app.services.auth_service import get_user_by_username
+
+    anna = login(ew, "emp_anna", "emppass12")
+    before = len(FakeSMTP.sent)
+
+    post(anna, "/account/settings", "/account/settings", {"email": "Anna@Firma.sk"})
+
+    assert len(FakeSMTP.sent) == before
+
+    with ew.app_context():
+        user = get_user_by_username("emp_anna")
+        assert (user.email, user.notify_email) == ("anna@firma.sk", 0)
+
+
+def test_without_smtp_new_address_is_saved_directly(ew, monkeypatch):
+    from app.services.auth_service import get_user_by_username
+
+    monkeypatch.delenv("SMTP_HOST")
+    anna = login(ew, "emp_anna", "emppass12")
+
+    post(anna, "/account/settings", "/account/settings", {"email": "bez-smtp@firma.sk"})
+
+    with ew.app_context():
+        assert get_user_by_username("emp_anna").email == "bez-smtp@firma.sk"
+
+
+def test_verification_emails_are_rate_limited(ew):
+    anna = login(ew, "emp_anna", "emppass12")
+    before = len(FakeSMTP.sent)
+
+    for index in range(8):
+        post(anna, "/account/settings", "/account/settings", {"email": f"x{index}@firma.sk"})
+
+    assert len(FakeSMTP.sent) - before == 5
+
+
+def test_failed_verification_send_is_reported_without_details(ew):
+    anna = login(ew, "emp_anna", "emppass12")
+    FakeSMTP.failures_left = 1
+
+    response = post(anna, "/account/settings", "/account/settings", {"email": "nova@firma.sk"}, follow=True)
+    page = response.get_data(as_text=True)
+
+    assert "nepodarilo odoslať" in page
+    assert "server nedostupný" not in page

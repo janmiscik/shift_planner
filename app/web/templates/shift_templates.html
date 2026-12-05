@@ -86,7 +86,7 @@
                             <form
                                 method="POST"
                                 action="/shifts/templates/{{ template[0] }}/delete"
-                                onsubmit="return confirm('Naozaj chceš zmazať túto šablónu?');"
+                                data-confirm="Naozaj chceš zmazať túto šablónu?"
                             >
 
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

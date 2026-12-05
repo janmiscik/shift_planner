@@ -89,7 +89,7 @@
                             <form
                                 method="POST"
                                 action="/branches/toggle/{{ branch[0] }}"
-                                onsubmit="return confirm('Naozaj chceš zmeniť stav tejto pobočky?');"
+                                data-confirm="Naozaj chceš zmeniť stav tejto pobočky?"
                             >
 
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

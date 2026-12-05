@@ -63,7 +63,7 @@
                     name="all_day"
                     value="1"
                     checked
-                    onchange="toggleTimes(this)"
+                    data-toggle-times
                 >
                 Celý deň
             </label>
@@ -149,7 +149,7 @@
                     name="all_day"
                     value="1"
                     checked
-                    onchange="toggleTimes(this)"
+                    data-toggle-times
                 >
                 Celý deň
             </label>
@@ -219,7 +219,7 @@
                             <form
                                 method="POST"
                                 action="/my-availability/{{ row[0].id }}/delete"
-                                onsubmit="return confirm('Naozaj chceš zrušiť toto pravidlo?');"
+                                data-confirm="Naozaj chceš zrušiť toto pravidlo?"
                             >
 
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -250,7 +250,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() }}">
     function toggleTimes(checkbox) {
         var times = checkbox.closest("form").querySelector(".times");
 

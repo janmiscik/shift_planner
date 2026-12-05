@@ -35,7 +35,7 @@
             <select
                 id="employee_id"
                 name="employee_id"
-                onchange="loadDepartments(this.value)"
+                data-load-departments
                 required
             >
 
@@ -236,7 +236,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() }}">
 async function loadDepartments(employeeId, selectedDepartmentId) {
     const select = document.getElementById("department_id");
     select.innerHTML = "";

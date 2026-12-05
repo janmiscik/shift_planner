@@ -53,6 +53,7 @@ _COMMON_ENDPOINTS = {
     "main.change_password_page",
     "main.account_settings_page",
     "main.send_test_email_page",
+    "main.verify_email_page",
 }
 
 # Vlastný rozpis a jeho export (zamestnanec; aj manažér, ktorý je

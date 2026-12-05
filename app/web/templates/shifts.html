@@ -173,7 +173,7 @@
                             <form
                                 method="POST"
                                 action="/shifts/delete/{{ shift[0] }}"
-                                onsubmit="return confirm('Naozaj chceš túto smenu zmazať?');"
+                                data-confirm="Naozaj chceš túto smenu zmazať?"
                             >
 
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

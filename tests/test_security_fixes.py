@@ -7,7 +7,12 @@ import os
 import pytest
 from flask_migrate import upgrade
 
-from app.services.auth_service import create_admin, create_employee_user
+from app.services.auth_service import (
+    create_admin,
+    create_employee_user,
+    get_user_by_username,
+    set_user_email,
+)
 from app.services.employee_service import add_employee, set_employee_active
 from app.services.text_utils import safe_cell
 from app.web.app import create_app
@@ -103,6 +108,69 @@ def test_csp_header_present(app):
     assert "https://cdnjs.cloudflare.com" in csp
 
 
+def test_csp_blocks_inline_scripts_without_nonce(app):
+    client = login(app, "admin")
+    csp = client.get("/shifts/add").headers["Content-Security-Policy"]
+    script_src = [
+        part for part in csp.split("; ") if part.startswith("script-src")
+    ][0]
+
+    assert "'unsafe-inline'" not in script_src
+    assert "'nonce-" in script_src
+
+
+def test_csp_nonce_matches_inline_scripts_and_changes_per_request(app):
+    import re
+
+    client = login(app, "admin")
+    nonces = []
+
+    for _ in range(2):
+        response = client.get("/shifts/add")
+        html = response.get_data(as_text=True)
+        header_nonce = re.search(
+            r"'nonce-([^']+)'", response.headers["Content-Security-Policy"]
+        ).group(1)
+
+        inline = re.findall(r"<script nonce=\"([^\"]+)\">", html)
+
+        assert inline and set(inline) == {header_nonce}
+        nonces.append(header_nonce)
+
+    assert nonces[0] != nonces[1]
+
+
+def test_templates_have_no_inline_event_handlers():
+    import pathlib
+    import re
+
+    templates = pathlib.Path("app/web/templates")
+    pattern = re.compile(r"\son(?:change|submit|click|input|load|focus|blur)\s*=", re.I)
+
+    offenders = [
+        path.name
+        for path in templates.glob("*.html")
+        if pattern.search(path.read_text(encoding="utf-8"))
+    ]
+
+    assert offenders == []
+
+
+def test_script_tags_without_src_always_have_nonce():
+    import pathlib
+    import re
+
+    pattern = re.compile(r"<script(?![^>]*\b(?:src|nonce)=)[^>]*>")
+
+    offenders = [
+        path.name
+        for path in pathlib.Path("app/web/templates").glob("*.html")
+        if pattern.search(path.read_text(encoding="utf-8"))
+    ]
+
+    assert offenders == []
+
+
 @pytest.mark.parametrize(
     "value, expected",
     [
@@ -133,11 +201,10 @@ def test_test_email_is_rate_limited(app, monkeypatch):
         lambda *args, **kwargs: sent.append(args),
     )
 
+    with app.app_context():
+        set_user_email(get_user_by_username("jozko").id, "jozko@firma.sk")
+
     client = login(app, "jozko")
-    client.post(
-        "/account/settings",
-        data={"email": "jozko@firma.sk", "notify_email": "y"},
-    )
 
     for _ in range(5):
         client.post("/account/settings/test-email")
@@ -155,10 +222,13 @@ def test_test_email_error_hides_details(app, monkeypatch):
 
     monkeypatch.setattr("app.web.routes.auth.send_message", boom)
 
+    with app.app_context():
+        set_user_email(get_user_by_username("jozko").id, "jozko@firma.sk")
+
     client = login(app, "jozko")
-    client.post("/account/settings", data={"email": "jozko@firma.sk"})
     response = client.post(
         "/account/settings/test-email", follow_redirects=True
     )
 
     assert b"tajny-server" not in response.data
+    assert "Odoslanie zlyhalo".encode() in response.data

@@ -92,7 +92,7 @@
                             <form
                                 method="POST"
                                 action="/users/delete/{{ user.id }}"
-                                onsubmit="return confirm('Naozaj chceš zmazať tento účet?');"
+                                data-confirm="Naozaj chceš zmazať tento účet?"
                             >
 
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -33,7 +33,7 @@
             Stav
         </label>
 
-        <select id="status" name="status" onchange="this.form.submit()">
+        <select id="status" name="status" data-autosubmit>
 
             <option value="pending" {% if status == "pending" %}selected{% endif %}>
                 Čakajúce

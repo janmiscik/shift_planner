@@ -113,7 +113,7 @@
                 <select
                     id="role"
                     name="role"
-                    onchange="toggleBranches()"
+                    data-toggle-branches
                     required
                 >
 
@@ -201,7 +201,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() }}">
     function toggleBranches() {
         var role = document.getElementById("role");
         var group = document.getElementById("branches-group");

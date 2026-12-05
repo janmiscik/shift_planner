@@ -22,7 +22,10 @@ from app.services.auth_service import (
     set_user_email,
 )
 from app.services.email_service import (
+    base_url,
+    make_email_verify_token,
     normalize_email,
+    read_email_verify_token,
     send_message,
     smtp_configured,
 )
@@ -181,6 +184,100 @@ def change_password_page():
     return render_template("change_password.html", form=form)
 
 
+def _needs_email_verification(new_email):
+    """Zmenu adresy treba potvrdiť odkazom, ak je zapnuté SMTP a
+    používateľ zadal novú, odlišnú adresu. Zrušenie adresy (prázdne
+    pole) ani nezmenená adresa potvrdenie nepotrebujú. Bez SMTP sa
+    nikam nič neposiela, takže sa adresa ukladá hneď."""
+
+    if not smtp_configured() or not new_email:
+        return False
+
+    return new_email != (current_user.email or "").lower()
+
+
+def _email_verification_allowed(user_id):
+    limiter = current_app.extensions.setdefault(
+        "email_verify_limiter", RateLimiter(limit=5, window_seconds=3600)
+    )
+
+    try:
+        limiter.check(user_id)
+    except RateLimitExceeded:
+        return False
+
+    return True
+
+
+def _send_email_verification(email):
+    if not _email_verification_allowed(current_user.id):
+        flash(
+            "Potvrdzovací e-mail si už nedávno žiadal viackrát. "
+            "Skús to znova neskôr.",
+            "error",
+        )
+
+        return
+
+    token = make_email_verify_token(current_user.id, email)
+    root = base_url() or request.url_root.rstrip("/")
+    link = f"{root}/account/verify-email/{token}"
+
+    try:
+        send_message(
+            email,
+            "Potvrdenie e-mailovej adresy - Shift Planner",
+            "Na tento e-mail bol v appke Shift Planner (účet "
+            f"{current_user.username}) požiadaný o upozornenia.\n\n"
+            "Ak si to bol ty, potvrď adresu týmto odkazom (platí 24 "
+            f"hodín, otvor ho v prehliadači, kde si prihlásený):\n{link}\n\n"
+            "Ak o to nikto nežiadal, e-mail ignoruj - adresa sa neuloží.\n\n"
+            "-- Shift Planner",
+        )
+    except Exception:
+        current_app.logger.exception(
+            "Potvrdzovací e-mail sa nepodarilo odoslať"
+        )
+        flash(
+            "Potvrdzovací e-mail sa nepodarilo odoslať. Skontroluj "
+            "adresu alebo nastavenie SMTP na serveri.",
+            "error",
+        )
+
+        return
+
+    flash(
+        f"Na adresu {email} sme poslali potvrdzovací odkaz. Adresa sa "
+        "uloží, až keď ho otvoríš.",
+        "success",
+    )
+
+
+@bp.route("/account/verify-email/<token>")
+def verify_email_page(token):
+    """Potvrdenie novej e-mailovej adresy odkazom z e-mailu."""
+
+    result = read_email_verify_token(token)
+
+    if result is None:
+        flash(
+            "Potvrdzovací odkaz je neplatný alebo vypršal. Zadaj adresu "
+            "znova.",
+            "error",
+        )
+    elif result[0] != current_user.id:
+        flash(
+            "Odkaz patrí inému účtu. Prihlás sa účtom, pre ktorý bol "
+            "e-mail určený.",
+            "error",
+        )
+    else:
+        set_user_email(current_user.id, result[1])
+        flash("E-mailová adresa bola potvrdená a uložená.", "success")
+
+    return redirect("/account/settings")
+
+
 @bp.route("/account/settings", methods=["GET", "POST"])
 def account_settings_page():
     """Vlastný e-mail a súhlas s e-mailovými upozorneniami (každá
@@ -197,6 +294,15 @@ def account_settings_page():
 
         if error:
             flash(error, "error")
+        elif _needs_email_verification(email):
+            # Nová adresa sa NEULOŽÍ hneď - najprv musí potvrdiť, že jej
+            # patrí (odkaz v e-maile). Ostatné nastavenia sa uložia.
+            set_user_email(
+                current_user.id, current_user.email, form.notify_email.data
+            )
+            _send_email_verification(email)
+
+            return redirect("/account/settings")
         else:
             set_user_email(current_user.id, email, form.notify_email.data)
             flash("Nastavenia boli uložené.", "success")

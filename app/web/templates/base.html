@@ -4,17 +4,7 @@
 <head>
     <meta charset="UTF-8">
 
-    <script>
-        // Nastaví tému HNEĎ (skôr než sa vykreslí CSS), aby pri
-        // načítaní stránky nebolo na zlomok sekundy vidieť opačnú
-        // tému (tzv. "flash of wrong theme").
-        (function () {
-            var saved = localStorage.getItem("theme");
-            if (saved === "dark") {
-                document.documentElement.setAttribute("data-theme", "dark");
-            }
-        })();
-    </script>
+    <script src="{{ url_for('static', filename='theme-init.js') }}"></script>
 
     <meta
         name="viewport"
@@ -295,34 +285,7 @@
 
 </div>
 
-<script>
-    (function () {
-        var toggle = document.getElementById("theme-toggle");
-        var icon = document.getElementById("theme-toggle-icon");
-        var root = document.documentElement;
-
-        function updateIcon() {
-            var isDark = root.getAttribute("data-theme") === "dark";
-            icon.textContent = isDark ? "☀️" : "🌙";
-        }
-
-        updateIcon();
-
-        toggle.addEventListener("click", function () {
-            var isDark = root.getAttribute("data-theme") === "dark";
-
-            if (isDark) {
-                root.removeAttribute("data-theme");
-                localStorage.setItem("theme", "light");
-            } else {
-                root.setAttribute("data-theme", "dark");
-                localStorage.setItem("theme", "dark");
-            }
-
-            updateIcon();
-        });
-    })();
-</script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
 
 </body>
 </html>

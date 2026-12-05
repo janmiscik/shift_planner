@@ -20,10 +20,12 @@ pobočiek rieši ``app/services/access_service.py``.
 """
 
 import os
+import secrets
 from pathlib import Path
 from dotenv import load_dotenv
 from flask import (
     Flask,
+    g,
 )
 from app.data.database import (
     is_sqlite_uri,
@@ -63,26 +65,43 @@ from app.web.permissions import (  # noqa: F401
 load_dotenv()
 
 
-# Content-Security-Policy. Skripty len z vlastnej domény a z cdnjs
-# (FullCalendar). ``'unsafe-inline'`` zatiaľ ostáva, lebo šablóny majú
-# inline skripty a handlery (``onchange``, ``onsubmit``); po ich presune
-# do statických súborov sa dá nahradiť nonce-om. Už teraz však blokuje
-# cudzie skripty, ``<object>``, vloženie appky do cudzieho rámca a
+# Content-Security-Policy. Skripty len z vlastnej domény, z cdnjs
+# (FullCalendar) a inline skripty s nonce-om (náhodná hodnota pre každú
+# odpoveď, šablóny ju dávajú do ``<script nonce="{{ csp_nonce() }}">``).
+# Inline handlery (``onchange``...) šablóny nepoužívajú - sú v
+# ``static/app.js``. ``style-src 'unsafe-inline'`` ostáva kvôli
+# ``style=`` atribútom v šablónach (riziko je oveľa nižšie než pri
+# skriptoch). Blokuje aj ``<object>``, vloženie appky do cudzieho rámca a
 # odosielanie formulárov na cudzie adresy.
-_CONTENT_SECURITY_POLICY = "; ".join(
-    [
-        "default-src 'self'",
-        "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
-        "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data:",
-        "font-src 'self' data:",
-        "connect-src 'self'",
-        "object-src 'none'",
-        "base-uri 'self'",
-        "form-action 'self'",
-        "frame-ancestors 'none'",
-    ]
-)
+def _content_security_policy(nonce):
+    script_sources = ["'self'", "https://cdnjs.cloudflare.com"]
+
+    if nonce:
+        script_sources.append(f"'nonce-{nonce}'")
+
+    return "; ".join(
+        [
+            "default-src 'self'",
+            "script-src " + " ".join(script_sources),
+            "style-src 'self' 'unsafe-inline'",
+            "img-src 'self' data:",
+            "font-src 'self' data:",
+            "connect-src 'self'",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+            "frame-ancestors 'none'",
+        ]
+    )
+
+
+def _csp_nonce():
+    """Nonce pre aktuálnu odpoveď (vytvorí sa pri prvom použití)."""
+
+    if "csp_nonce" not in g:
+        g.csp_nonce = secrets.token_urlsafe(16)
+
+    return g.csp_nonce
 
 
 def create_app(database_path=None, production=None):
@@ -192,6 +211,10 @@ def create_app(database_path=None, production=None):
 
     app.register_blueprint(bp)
 
+    @app.context_processor
+    def _inject_csp_nonce():
+        return {"csp_nonce": _csp_nonce}
+
     @app.after_request
     def _add_security_headers(response):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -200,7 +223,8 @@ def create_app(database_path=None, production=None):
             "Referrer-Policy", "strict-origin-when-cross-origin"
         )
         response.headers.setdefault(
-            "Content-Security-Policy", _CONTENT_SECURITY_POLICY
+            "Content-Security-Policy",
+            _content_security_policy(g.get("csp_nonce")),
         )
 
         if app.config["SESSION_COOKIE_SECURE"]:

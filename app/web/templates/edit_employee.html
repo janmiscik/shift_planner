@@ -222,7 +222,7 @@
                             <form
                                 method="post"
                                 action="/employees/{{ employee[0] }}/departments/delete/{{ assignment[0] }}"
-                                onsubmit="return confirm('Naozaj chceš odstrániť toto priradenie?');"
+                                data-confirm="Naozaj chceš odstrániť toto priradenie?"
                             >
 
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -511,7 +511,7 @@
             method="POST"
             action="/employees/{{ employee[0] }}/credentials/delete"
             style="margin-top: 12px;"
-            onsubmit="return confirm('Naozaj chceš zrušiť prihlásenie tohto zamestnanca?');"
+            data-confirm="Naozaj chceš zrušiť prihlásenie tohto zamestnanca?"
         >
 
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

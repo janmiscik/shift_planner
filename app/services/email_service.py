@@ -70,6 +70,46 @@ def base_url():
     return os.environ.get("APP_BASE_URL", "").strip().rstrip("/")
 
 
+# ---------------------------------------------------------------------
+# Overenie e-mailovej adresy (potvrdzovací odkaz)
+# ---------------------------------------------------------------------
+
+EMAIL_VERIFY_MAX_AGE_SECONDS = 24 * 3600
+_EMAIL_VERIFY_SALT = "overenie-emailu"
+
+
+def _verify_serializer():
+    from flask import current_app
+    from itsdangerous import URLSafeTimedSerializer
+
+    return URLSafeTimedSerializer(
+        current_app.secret_key, salt=_EMAIL_VERIFY_SALT
+    )
+
+
+def make_email_verify_token(user_id, email):
+    """Podpísaný token pre potvrdenie adresy ``email`` účtu ``user_id``.
+    Nič sa neukladá do databázy - platnosť a obsah drží podpis."""
+
+    return _verify_serializer().dumps({"uid": int(user_id), "email": email})
+
+
+def read_email_verify_token(token, max_age=None):
+    """Vráti ``(user_id, email)``, alebo ``None`` ak je token
+    neplatný, upravený či expirovaný."""
+
+    from itsdangerous import BadSignature
+
+    if max_age is None:
+        max_age = EMAIL_VERIFY_MAX_AGE_SECONDS
+
+    try:
+        data = _verify_serializer().loads(token, max_age=max_age)
+        return int(data["uid"]), str(data["email"])
+    except (BadSignature, KeyError, TypeError, ValueError):
+        return None
+
+
 def sender_address():
     return (
         os.environ.get("SMTP_FROM", "").strip()

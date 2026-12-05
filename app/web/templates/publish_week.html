@@ -149,7 +149,7 @@
 
                 <form
                     method="post"
-                    onsubmit="return confirm('Zamestnanci tieto smeny prestanú vidieť. Naozaj ich stiahnuť zo zverejnenia?');"
+                    data-confirm="Zamestnanci tieto smeny prestanú vidieť. Naozaj ich stiahnuť zo zverejnenia?"
                 >
 
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

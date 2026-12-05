@@ -288,6 +288,12 @@ APP_BASE_URL=https://plan.firma.sk
   aplikácie**, nie bežné heslo.
 - `APP_BASE_URL` je adresa appky, z ktorej sa robia odkazy v e-mailoch;
   bez nej sú e-maily bez odkazov.
+- Keď je SMTP zapnuté, používateľ si v „Môj účet“ novú e-mailovú adresu
+  uloží až po kliknutí na potvrdzovací odkaz (platí 24 hodín), ktorý
+  príde na túto adresu. Odkaz sa tvorí z `APP_BASE_URL` (ak chýba, z
+  adresy, na ktorej používateľ appku otvoril), preto ju nastav. Adresy,
+  ktoré zadá admin (správa účtov, zamestnanci), sa ukladajú hneď. Pred
+  prvým zapnutím SMTP už uložené adresy sa neoverujú.
 - Aby e-maily nekončili v spame, odosielaj z adresy vlastnej domény a
   nechaj správcu domény nastaviť SPF/DKIM pre SMTP službu.
 

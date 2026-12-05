@@ -35,7 +35,7 @@
         <select
             id="employee_id"
             name="employee_id"
-            onchange="this.form.submit()"
+            data-autosubmit
         >
 
             <option value="">
@@ -123,7 +123,7 @@
                             <form
                                 method="POST"
                                 action="/absences/delete/{{ absence[0] }}"
-                                onsubmit="return confirm('Naozaj chceš túto absenciu zmazať?');"
+                                data-confirm="Naozaj chceš túto absenciu zmazať?"
                             >
 
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

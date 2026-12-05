@@ -112,7 +112,7 @@
                             <form
                                 method="POST"
                                 action="/employees/toggle/{{ employee[0] }}"
-                                onsubmit="return confirm('Naozaj chceš zmeniť stav tohto zamestnanca?');"
+                                data-confirm="Naozaj chceš zmeniť stav tohto zamestnanca?"
                             >
 
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

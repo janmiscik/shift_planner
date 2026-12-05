@@ -289,7 +289,7 @@
                                 <form
                                     method="POST"
                                     action="/my-swaps/{{ swap[0] }}/cancel"
-                                    onsubmit="return confirm('Naozaj chceš zrušiť túto žiadosť?');"
+                                    data-confirm="Naozaj chceš zrušiť túto žiadosť?"
                                 >
 
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

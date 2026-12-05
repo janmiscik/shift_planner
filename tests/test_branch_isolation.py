@@ -457,12 +457,18 @@ def test_the_legitimate_user_can_do_the_same_on_own_objects(fresh_app, name, ind
 # Pokrytie: každá trasa s ID musí byť v matici
 # ---------------------------------------------------------------------
 
+# Trasy, ktorých parameter NIE JE ID objektu z databázy, ale podpísaný
+# token (obsahuje len ID vlastného účtu a overuje sa voči prihlásenému
+# používateľovi) - nepatria do matice izolácie pobočiek.
+_TOKEN_ROUTES = {"verify_email_page"}
+
+
 def test_every_route_with_an_object_id_is_in_the_matrix(attack_app):
     routes_with_ids = {
         rule.endpoint.split(".", 1)[1]
         for rule in attack_app.url_map.iter_rules()
         if rule.endpoint.startswith("main.") and rule.arguments
-    }
+    } - _TOKEN_ROUTES
 
     missing = routes_with_ids - set(RECIPES)
     stale = set(RECIPES) - routes_with_ids

@@ -147,6 +147,9 @@ Appka vie posielať e-maily o udalostiach, takže ľudia nemusia sledovať
 appku. Zapnú sa nastavením SMTP servera v `.env` (pozri `DEPLOYMENT.md`);
 bez neho sa nič neposiela a appka funguje ako doteraz.
 
+Novú adresu si používateľ v „Môj účet“ uloží až po potvrdení odkazom,
+ktorý príde na ňu (pri zapnutom SMTP).
+
 Kto dostane e-mail (ak má v účte adresu a nevypol si upozornenia):
 
 | Udalosť | Komu |

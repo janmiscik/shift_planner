@@ -65,6 +65,13 @@
                 <span class="field-error">{{ error }}</span>
             {% endfor %}
 
+            {% if email_enabled %}
+                <small>
+                    Pri zmene adresy ti pošleme potvrdzovací odkaz. Nová
+                    adresa sa uloží, až keď ho otvoríš.
+                </small>
+            {% endif %}
+
         </div>
 
 
