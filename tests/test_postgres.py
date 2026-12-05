@@ -91,7 +91,7 @@ def test_admin_backup_route_downloads_postgres_dump(pg_app):
 def test_migrate_makes_backup_first_then_upgrades(
     pg_app, tmp_path, monkeypatch
 ):
-    import manage
+    from app.cli.database import run_migrate_postgres
     import sqlalchemy as sa
     from flask_migrate import upgrade
 
@@ -110,7 +110,7 @@ def test_migrate_makes_backup_first_then_upgrades(
     monkeypatch.setattr(app_module, "create_app", app_module._create_app_keep_data)
     monkeypatch.setattr("sys.argv", ["manage.py", "migrate"])
 
-    manage._run_migrate_postgres(pg_app.config["SQLALCHEMY_DATABASE_URI"])
+    run_migrate_postgres(pg_app.config["SQLALCHEMY_DATABASE_URI"])
 
     assert len(list(tmp_path.glob("*pred-migraciou*.dump"))) == 1
 
@@ -122,7 +122,7 @@ def test_migrate_makes_backup_first_then_upgrades(
 def test_migrate_aborts_when_backup_is_not_possible(
     pg_app, tmp_path, monkeypatch
 ):
-    import manage
+    from app.cli.database import run_migrate_postgres
     import sqlalchemy as sa
     from flask_migrate import upgrade
 
@@ -141,7 +141,7 @@ def test_migrate_aborts_when_backup_is_not_possible(
     monkeypatch.setattr("sys.argv", ["manage.py", "migrate"])
 
     with pytest.raises(SystemExit) as exit_info:
-        manage._run_migrate_postgres(pg_app.config["SQLALCHEMY_DATABASE_URI"])
+        run_migrate_postgres(pg_app.config["SQLALCHEMY_DATABASE_URI"])
 
     assert exit_info.value.code == 1
 
