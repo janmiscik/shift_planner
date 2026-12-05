@@ -140,7 +140,7 @@ def build_hours_report(year, month, branch_ids=None, only_published=False):
     last_day = date.fromisoformat(last_iso)
 
     employees = {
-        row[0]: row for row in get_employees(branch_ids)
+        row.id: row for row in get_employees(branch_ids)
     }
 
     rows = {}
@@ -150,8 +150,8 @@ def build_hours_report(year, month, branch_ids=None, only_published=False):
             employee = employees[employee_id]
             rows[employee_id] = EmployeeHours(
                 employee_id=employee_id,
-                name=f"{employee[1]} {employee[2]}",
-                branch_name=employee[7],
+                name=f"{employee.first_name} {employee.last_name}",
+                branch_name=employee.branch_name,
             )
 
         return rows[employee_id]

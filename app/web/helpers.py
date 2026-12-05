@@ -76,9 +76,9 @@ def _active_department_choices(branch_ids=None):
 
 def _active_employee_choices(branch_ids=None):
     return [
-        (employee[0], f"{employee[1]} {employee[2]} — {employee[3]}")
+        (employee.id, f"{employee.first_name} {employee.last_name} — {employee.position}")
         for employee in get_employees(branch_ids)
-        if employee[5]
+        if employee.active
     ]
 
 

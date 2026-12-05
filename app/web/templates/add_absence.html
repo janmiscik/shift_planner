@@ -44,16 +44,16 @@
 
                 {% for employee in employees %}
 
-                    {% if employee[5] %}
+                    {% if employee.active %}
 
                         <option
-                            value="{{ employee[0] }}"
-                            {% if form.employee_id.data == employee[0] %}
+                            value="{{ employee.id }}"
+                            {% if form.employee_id.data == employee.id %}
                                 selected
                             {% endif %}
                         >
-                            {{ employee[1] }} {{ employee[2] }}
-                            — {{ employee[3] }}
+                            {{ employee.first_name }} {{ employee.last_name }}
+                            — {{ employee.position }}
                         </option>
 
                     {% endif %}

@@ -1,8 +1,9 @@
 """Služby pre prácu so zamestnancami.
 
-Riadky zamestnanca (``get_employee`` / ``get_employees``) majú tvar:
-(id, meno, priezvisko, pozícia, týždenný fond, aktívny, branch_id,
-názov pobočky).
+Riadky zamestnanca (``get_employee`` / ``get_employees``) sú SQLAlchemy
+``Row`` s pomenovanými poľami: ``id``, ``first_name``, ``last_name``,
+``position``, ``weekly_hours``, ``active``, ``branch_id``,
+``branch_name``. Používaj názvy (``employee.active``), nie indexy.
 """
 
 from sqlalchemy import select
@@ -46,7 +47,7 @@ def _employee_columns():
         Employee.weekly_hours,
         Employee.active,
         Employee.branch_id,
-        Branch.name,
+        Branch.name.label("branch_name"),
     )
 
 

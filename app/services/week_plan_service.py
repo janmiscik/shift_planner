@@ -204,7 +204,7 @@ def _run_plan(entries, target_monday, commit):
 
             employee = get_employee(entry.employee_id)
 
-            if employee is None or not employee[5]:
+            if employee is None or not employee.active:
                 row.reasons.append("Zamestnanec je neaktívny.")
                 continue
 

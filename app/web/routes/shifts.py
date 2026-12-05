@@ -177,7 +177,7 @@ def add_shift_page():
 
     employee = get_employee(employee_id)
 
-    if employee is None or not employee[5]:
+    if employee is None or not employee.active:
         flash("Neaktívnemu zamestnancovi nie je možné pridať smenu.", "error")
 
         return render_template(

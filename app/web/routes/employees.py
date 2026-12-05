@@ -149,10 +149,10 @@ def edit_employee_page(employee_id):
     form = EmployeeForm()
 
     if request.method == "GET":
-        form.first_name.data = employee[1]
-        form.last_name.data = employee[2]
-        form.position.data = employee[3]
-        form.weekly_hours.data = employee[4]
+        form.first_name.data = employee.first_name
+        form.last_name.data = employee.last_name
+        form.position.data = employee.position
+        form.weekly_hours.data = employee.weekly_hours
 
     assignments = get_employee_departments(employee_id)
     total_weekly_hours = get_employee_department_hours(employee_id)
@@ -283,10 +283,10 @@ def create_employee_credentials_page(employee_id):
     assignments = get_employee_departments(employee_id)
     total_weekly_hours = get_employee_department_hours(employee_id)
     employee_form = EmployeeForm()
-    employee_form.first_name.data = employee[1]
-    employee_form.last_name.data = employee[2]
-    employee_form.position.data = employee[3]
-    employee_form.weekly_hours.data = employee[4]
+    employee_form.first_name.data = employee.first_name
+    employee_form.last_name.data = employee.last_name
+    employee_form.position.data = employee.position
+    employee_form.weekly_hours.data = employee.weekly_hours
 
     return render_template(
         "edit_employee.html",
@@ -360,10 +360,10 @@ def add_employee_department_page(employee_id):
     if employee is None:
         return "Zamestnanec neexistuje.", 404
 
-    departments = get_departments([employee[6]])
+    departments = get_departments([employee.branch_id])
 
     form = EmployeeDepartmentForm()
-    form.department_id.choices = _active_department_choices([employee[6]])
+    form.department_id.choices = _active_department_choices([employee.branch_id])
 
     if form.validate_on_submit():
         department = get_department(form.department_id.data)
@@ -371,7 +371,7 @@ def add_employee_department_page(employee_id):
         if (
             department is None
             or not department[2]
-            or department[4] != employee[6]
+            or department[4] != employee.branch_id
         ):
             flash(
                 "Neaktívne oddelenie nie je možné priradiť zamestnancovi.",
@@ -441,10 +441,10 @@ def edit_employee_department_page(employee_id, assignment_id):
     if assignment[1] != employee_id:
         return "Priradenie nepatrí tomuto zamestnancovi.", 404
 
-    departments = get_departments([employee[6]])
+    departments = get_departments([employee.branch_id])
 
     form = EmployeeDepartmentForm()
-    form.department_id.choices = _active_department_choices([employee[6]])
+    form.department_id.choices = _active_department_choices([employee.branch_id])
 
     if request.method == "GET":
         form.department_id.data = assignment[2]
@@ -456,7 +456,7 @@ def edit_employee_department_page(employee_id, assignment_id):
         if (
             department is None
             or not department[2]
-            or department[4] != employee[6]
+            or department[4] != employee.branch_id
         ):
             flash(
                 "Neaktívne oddelenie nie je možné priradiť zamestnancovi.",
@@ -528,18 +528,18 @@ def delete_employee_department_page(employee_id, assignment_id):
 def export_employee_shifts_ics(employee_id):
     employee = get_employee(employee_id)
 
-    if employee is None or not _branch_in_access(employee[6]):
+    if employee is None or not _branch_in_access(employee.branch_id):
         return "Zamestnanec neexistuje.", 404
 
     shifts = get_shifts_by_employee(employee_id)
-    calendar_name = f"Moje smeny - {employee[1]} {employee[2]}"
+    calendar_name = f"Moje smeny - {employee.first_name} {employee.last_name}"
 
     ics = build_shifts_ics(shifts, calendar_name=calendar_name)
 
     return send_file(
         ics,
         as_attachment=True,
-        download_name=f"moje_smeny_{employee[1]}_{employee[2]}.ics",
+        download_name=f"moje_smeny_{employee.first_name}_{employee.last_name}.ics",
         mimetype="text/calendar",
     )
 
@@ -551,7 +551,7 @@ def toggle_employee_page(employee_id):
     if employee is None:
         return "Zamestnanec neexistuje.", 404
 
-    new_status = 0 if employee[5] else 1
+    new_status = 0 if employee.active else 1
     set_employee_active(employee_id, new_status)
 
     return redirect("/employees")

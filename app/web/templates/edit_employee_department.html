@@ -26,7 +26,7 @@
     </div>
 
     <h2>
-        {{ employee[1] }} {{ employee[2] }}
+        {{ employee.first_name }} {{ employee.last_name }}
     </h2>
 
 
@@ -99,7 +99,7 @@
             </button>
 
             <a
-                href="/employees/edit/{{ employee[0] }}"
+                href="/employees/edit/{{ employee.id }}"
                 class="btn btn-secondary"
             >
                 Zrušiť
@@ -115,7 +115,7 @@
 <div style="margin-top: 20px;">
 
     <a
-        href="/employees/edit/{{ employee[0] }}"
+        href="/employees/edit/{{ employee.id }}"
         class="btn btn-secondary"
     >
         ← Späť na zamestnanca

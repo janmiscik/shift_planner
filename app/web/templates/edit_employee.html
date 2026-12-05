@@ -13,7 +13,7 @@
 
         <p>
             Úprava údajov a pracovného zaradenia zamestnanca
-            — pobočka: <strong>{{ employee[7] }}</strong>
+            — pobočka: <strong>{{ employee.branch_name }}</strong>
         </p>
     </div>
 
@@ -21,14 +21,14 @@
 
         <a
             class="btn btn-secondary"
-            href="/absences?employee_id={{ employee[0] }}"
+            href="/absences?employee_id={{ employee.id }}"
         >
             🌴 Jeho absencie
         </a>
 
         <a
             class="btn btn-secondary"
-            href="/employees/{{ employee[0] }}/export.ics"
+            href="/employees/{{ employee.id }}/export.ics"
         >
             ⬇ Export jeho zmien (.ics)
         </a>
@@ -57,7 +57,7 @@
                 type="text"
                 id="first_name"
                 name="first_name"
-                value="{{ form.first_name.data if form.first_name.data is not none else employee[1] }}"
+                value="{{ form.first_name.data if form.first_name.data is not none else employee.first_name }}"
                 required
             >
 
@@ -78,7 +78,7 @@
                 type="text"
                 id="last_name"
                 name="last_name"
-                value="{{ form.last_name.data if form.last_name.data is not none else employee[2] }}"
+                value="{{ form.last_name.data if form.last_name.data is not none else employee.last_name }}"
                 required
             >
 
@@ -99,7 +99,7 @@
                 type="text"
                 id="position"
                 name="position"
-                value="{{ form.position.data if form.position.data is not none else employee[3] }}"
+                value="{{ form.position.data if form.position.data is not none else employee.position }}"
                 required
             >
 
@@ -120,7 +120,7 @@
                 type="number"
                 id="weekly_hours"
                 name="weekly_hours"
-                value="{{ form.weekly_hours.data if form.weekly_hours.data is not none else (employee[4] if employee[4] is not none else '') }}"
+                value="{{ form.weekly_hours.data if form.weekly_hours.data is not none else (employee.weekly_hours if employee.weekly_hours is not none else '') }}"
                 min="0.5"
                 step="0.5"
                 placeholder="Napr. 37.5"
@@ -170,7 +170,7 @@
 
     <a
         class="btn"
-        href="/employees/{{ employee[0] }}/departments/add"
+        href="/employees/{{ employee.id }}/departments/add"
     >
         + Pridať oddelenie
     </a>
@@ -214,14 +214,14 @@
 
                             <a
                                 class="btn btn-small"
-                                href="/employees/{{ employee[0] }}/departments/edit/{{ assignment[0] }}"
+                                href="/employees/{{ employee.id }}/departments/edit/{{ assignment[0] }}"
                             >
                                 ✏️ Upraviť
                             </a>
 
                             <form
                                 method="post"
-                                action="/employees/{{ employee[0] }}/departments/delete/{{ assignment[0] }}"
+                                action="/employees/{{ employee.id }}/departments/delete/{{ assignment[0] }}"
                                 data-confirm="Naozaj chceš odstrániť toto priradenie?"
                             >
 
@@ -257,7 +257,7 @@
 
             <a
                 class="btn"
-                href="/employees/{{ employee[0] }}/departments/add"
+                href="/employees/{{ employee.id }}/departments/add"
             >
                 + Pridať oddelenie
             </a>
@@ -285,7 +285,7 @@
         </div>
 
         <div class="stat-number">
-            {{ employee[4] if employee[4] is not none else 0 }} h
+            {{ employee.weekly_hours if employee.weekly_hours is not none else 0 }} h
         </div>
 
         <p>
@@ -321,7 +321,7 @@
         <div class="stat-number">
             {{
                 (
-                    (employee[4] if employee[4] is not none else 0)
+                    (employee.weekly_hours if employee.weekly_hours is not none else 0)
                     - total_weekly_hours
                 ) | round(2)
             }} h
@@ -350,7 +350,7 @@
         Používa na to ten istý účet.
     </p>
 
-    <form method="POST" action="/employees/{{ employee[0] }}/manager">
+    <form method="POST" action="/employees/{{ employee.id }}/manager">
 
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
@@ -431,7 +431,7 @@
             <strong>{{ employee_user.username }}</strong>.
         </p>
 
-        <form method="POST" action="/employees/{{ employee[0] }}/credentials/update">
+        <form method="POST" action="/employees/{{ employee.id }}/credentials/update">
 
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
@@ -509,7 +509,7 @@
 
         <form
             method="POST"
-            action="/employees/{{ employee[0] }}/credentials/delete"
+            action="/employees/{{ employee.id }}/credentials/delete"
             style="margin-top: 12px;"
             data-confirm="Naozaj chceš zrušiť prihlásenie tohto zamestnanca?"
         >
@@ -528,7 +528,7 @@
             Tento zamestnanec zatiaľ nemá prihlasovací účet.
         </p>
 
-        <form method="POST" action="/employees/{{ employee[0] }}/credentials/create">
+        <form method="POST" action="/employees/{{ employee.id }}/credentials/create">
 
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 

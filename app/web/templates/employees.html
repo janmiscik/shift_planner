@@ -60,30 +60,30 @@
                     <tr>
 
                         <td>
-                            #{{ employee[0] }}
+                            #{{ employee.id }}
                         </td>
 
                         <td>
                             <strong>
-                                {{ employee[1] }} {{ employee[2] }}
+                                {{ employee.first_name }} {{ employee.last_name }}
                             </strong>
                         </td>
 
                         <td>
-                            {{ employee[3] }}
+                            {{ employee.position }}
                         </td>
 
                         <td>
-                            {{ employee[4] if employee[4] is not none else "—" }} h
+                            {{ employee.weekly_hours if employee.weekly_hours is not none else "—" }} h
                         </td>
 
                         {% if branches|length > 1 %}
-                            <td>{{ employee[7] }}</td>
+                            <td>{{ employee.branch_name }}</td>
                         {% endif %}
 
                         <td>
 
-                            {% if employee[5] %}
+                            {% if employee.active %}
 
                                 <span class="status-active">
                                     Aktívny
@@ -104,21 +104,21 @@
 
                             <a
                                 class="btn btn-small"
-                                href="/employees/edit/{{ employee[0] }}"
+                                href="/employees/edit/{{ employee.id }}"
                             >
                                 ✏️ Upraviť
                             </a>
 
                             <form
                                 method="POST"
-                                action="/employees/toggle/{{ employee[0] }}"
+                                action="/employees/toggle/{{ employee.id }}"
                                 data-confirm="Naozaj chceš zmeniť stav tohto zamestnanca?"
                             >
 
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
 
-                                {% if employee[5] %}
+                                {% if employee.active %}
 
                                     <button
                                         type="submit"

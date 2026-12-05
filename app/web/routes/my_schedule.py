@@ -54,14 +54,14 @@ def my_schedule_export_ics():
     shifts = get_shifts_by_employee(
         current_user.employee_id, published_only=True
     )
-    calendar_name = f"Moje smeny - {employee[1]} {employee[2]}"
+    calendar_name = f"Moje smeny - {employee.first_name} {employee.last_name}"
 
     ics = build_shifts_ics(shifts, calendar_name=calendar_name)
 
     return send_file(
         ics,
         as_attachment=True,
-        download_name=f"moje_smeny_{employee[1]}_{employee[2]}.ics",
+        download_name=f"moje_smeny_{employee.first_name}_{employee.last_name}.ics",
         mimetype="text/calendar",
     )
 
@@ -91,13 +91,13 @@ def my_schedule_export_xlsx():
 
     employee, shifts = own
     workbook = build_shifts_workbook(
-        shifts, title=f"Moje smeny - {employee[1]} {employee[2]}"
+        shifts, title=f"Moje smeny - {employee.first_name} {employee.last_name}"
     )
 
     return send_file(
         workbook,
         as_attachment=True,
-        download_name=f"moje_smeny_{employee[1]}_{employee[2]}.xlsx",
+        download_name=f"moje_smeny_{employee.first_name}_{employee.last_name}.xlsx",
         mimetype=(
             "application/vnd.openxmlformats-officedocument"
             ".spreadsheetml.sheet"
@@ -115,12 +115,12 @@ def my_schedule_export_pdf():
     employee, shifts = own
     pdf = build_shifts_pdf(
         shifts,
-        title=f"Moje smeny - {employee[1]} {employee[2]}",
+        title=f"Moje smeny - {employee.first_name} {employee.last_name}",
     )
 
     return send_file(
         pdf,
         as_attachment=True,
-        download_name=f"moje_smeny_{employee[1]}_{employee[2]}.pdf",
+        download_name=f"moje_smeny_{employee.first_name}_{employee.last_name}.pdf",
         mimetype="application/pdf",
     )

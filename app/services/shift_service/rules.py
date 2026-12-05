@@ -196,10 +196,10 @@ def get_employee_weekly_hours_status(employee_id, shift_date):
 
     employee = get_employee(employee_id)
 
-    if employee is None or employee[4] is None:
+    if employee is None or employee.weekly_hours is None:
         return None
 
-    limit = float(employee[4])
+    limit = float(employee.weekly_hours)
     used = get_scheduled_hours_in_week(employee_id, shift_date)
     percent = (used / limit * 100) if limit else 0
 
@@ -307,8 +307,8 @@ def validate_shift(
         exclude_shift_id=exclude_shift_id,
     )
 
-    if employee is not None and employee[4] is not None:
-        weekly_limit = float(employee[4])
+    if employee is not None and employee.weekly_hours is not None:
+        weekly_limit = float(employee.weekly_hours)
 
         if already_scheduled + new_duration > weekly_limit:
             errors.append(
@@ -331,7 +331,7 @@ def validate_shift(
         if (
             department is not None
             and employee is not None
-            and department.branch_id != employee[6]
+            and department.branch_id != employee.branch_id
         ):
             errors.append(
                 "Oddelenie patrí do inej pobočky než zamestnanec."
