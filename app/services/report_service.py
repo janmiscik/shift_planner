@@ -28,6 +28,7 @@ from app.services.holiday_service import (
 )
 from app.services.publish_service import get_draft_shift_ids
 from app.services.shift_service import get_shifts_in_range
+from app.services.text_utils import safe_cell
 
 ABSENCE_COLUMNS = ["Dovolenka", "PN", "OČR", "Náhradné voľno"]
 
@@ -333,7 +334,7 @@ def build_hours_workbook(report):
 
         for row_number, values in enumerate(data_rows, start=2):
             for column, value in enumerate(values, start=1):
-                sheet.cell(row=row_number, column=column, value=value)
+                sheet.cell(row=row_number, column=column, value=safe_cell(value))
 
         if bold_last and data_rows:
             for cell in sheet[len(data_rows) + 1]:
@@ -409,7 +410,7 @@ def build_hours_csv(report):
     for row in report.rows + [report.totals]:
         writer.writerow(
             [
-                f"{value:.2f}".replace(".", ",") if isinstance(value, float) else value
+                f"{value:.2f}".replace(".", ",") if isinstance(value, float) else safe_cell(value)
                 for value in _overview_row(row)
             ]
         )

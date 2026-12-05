@@ -14,9 +14,11 @@ from flask_login import (
     logout_user,
 )
 from app.orm_models import ROLE_EMPLOYEE
+from app.services.rate_limiter import RateLimiter, RateLimitExceeded
 from app.services.auth_service import (
     change_own_password,
     authenticate,
+    get_user_by_id,
     set_user_email,
 )
 from app.services.email_service import (
@@ -161,6 +163,12 @@ def change_password_page():
 
         if changed:
             throttle.record_success(client_ip, throttle_key)
+
+            # Zmena hesla zneplatní všetky staré session (aj túto) -
+            # aktuálneho používateľa preto prihlásime znova s novým
+            # odtlačkom, aby ho zmena hesla neodhlásila.
+            login_user(get_user_by_id(current_user.id))
+
             flash("Heslo bolo zmenené.", "success")
 
             if current_user.role == ROLE_EMPLOYEE:
@@ -202,6 +210,22 @@ def account_settings_page():
     )
 
 
+# Skúšobný e-mail: najviac 3 za hodinu na používateľa. Adresa v
+# nastaveniach účtu sa neoveruje, takže bez limitu by sa dala appka
+# zneužiť na posielanie správ na cudziu adresu.
+def _test_email_allowed(user_id):
+    limiter = current_app.extensions.setdefault(
+        "test_email_limiter", RateLimiter(limit=3, window_seconds=3600)
+    )
+
+    try:
+        limiter.check(user_id)
+    except RateLimitExceeded:
+        return False
+
+    return True
+
+
 @bp.route("/account/settings/test-email", methods=["POST"])
 def send_test_email_page():
     """Odošle skúšobný e-mail na adresu prihláseného používateľa."""
@@ -209,6 +233,12 @@ def send_test_email_page():
     if not smtp_configured():
         flash(
             "E-mailové upozornenia nie sú na serveri nastavené (SMTP).",
+            "error",
+        )
+    elif not _test_email_allowed(current_user.id):
+        flash(
+            "Skúšobný e-mail si už nedávno posielal. Skús to znova "
+            "neskôr.",
             "error",
         )
     elif not current_user.email:
@@ -223,8 +253,14 @@ def send_test_email_page():
                 "Ak čítaš túto správu, e-mailové upozornenia fungujú.\n\n"
                 "-- Shift Planner",
             )
-        except Exception as error:
-            flash(f"Odoslanie zlyhalo: {error}", "error")
+        except Exception:
+            # Podrobnosti (adresa SMTP servera, text chyby) len do logu,
+            # nie používateľovi.
+            current_app.logger.exception("Skúšobný e-mail sa nepodarilo odoslať")
+            flash(
+                "Odoslanie zlyhalo. Skontroluj nastavenie SMTP na serveri.",
+                "error",
+            )
         else:
             flash(f"Skúšobný e-mail bol odoslaný na {address}.", "success")
 

@@ -555,5 +555,39 @@ class User(UserMixin, db.Model):
         order_by="Branch.name",
     )
 
+    def get_id(self):
+        """Identifikátor v session cookie: ``<id>:<odtlačok hesla>``.
+
+        Odtlačok je HMAC hashu hesla (kľúčom je ``SECRET_KEY``), takže po
+        zmene alebo resete hesla prestanú platiť všetky staré session
+        (aj odcudzené). Samotný hash hesla sa do cookie nedostane.
+        """
+
+        return f"{self.id}:{self.session_fingerprint()}"
+
+    def session_fingerprint(self):
+        import hashlib
+        import hmac
+
+        from flask import current_app
+
+        key = str(current_app.secret_key or "").encode("utf-8")
+
+        return hmac.new(
+            key, (self.password_hash or "").encode("utf-8"), hashlib.sha256
+        ).hexdigest()[:24]
+
+    @property
+    def is_active(self):
+        """Flask-Login: neaktívny je účet zamestnanca, ktorý bol
+        deaktivovaný (napr. odišiel z firmy). Účty bez zamestnanca
+        (admin, manažér bez väzby) sú aktívne vždy. Flask-Login podľa
+        toho odmietne aj už existujúcu session."""
+
+        if self.employee_id is None or self.employee is None:
+            return True
+
+        return bool(self.employee.active)
+
     def __repr__(self):
         return f"<User {self.id} {self.username} ({self.role})>"

@@ -8,6 +8,7 @@ from flask import (
 )
 from flask_login import (
     current_user,
+    login_user,
 )
 from wtforms.validators import DataRequired, Length, Optional
 from app.orm_models import ROLE_ADMIN, ROLE_MANAGER
@@ -215,6 +216,11 @@ def edit_user_page(user_id):
 
             if form.password.data:
                 set_password(user.id, form.password.data)
+
+                if user.id == current_user.id:
+                    # Zmena vlastného hesla zneplatní starú session -
+                    # admina neodhlasujeme.
+                    login_user(get_user_by_id(user.id))
 
             if user.role == ROLE_MANAGER:
                 set_user_branches(user.id, form.branch_ids.data)

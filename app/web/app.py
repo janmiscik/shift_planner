@@ -63,6 +63,28 @@ from app.web.permissions import (  # noqa: F401
 load_dotenv()
 
 
+# Content-Security-Policy. Skripty len z vlastnej domény a z cdnjs
+# (FullCalendar). ``'unsafe-inline'`` zatiaľ ostáva, lebo šablóny majú
+# inline skripty a handlery (``onchange``, ``onsubmit``); po ich presune
+# do statických súborov sa dá nahradiť nonce-om. Už teraz však blokuje
+# cudzie skripty, ``<object>``, vloženie appky do cudzieho rámca a
+# odosielanie formulárov na cudzie adresy.
+_CONTENT_SECURITY_POLICY = "; ".join(
+    [
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data:",
+        "font-src 'self' data:",
+        "connect-src 'self'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    ]
+)
+
+
 def create_app(database_path=None, production=None):
     """Vytvorí a nakonfiguruje inštanciu Flask appky.
 
@@ -176,6 +198,9 @@ def create_app(database_path=None, production=None):
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault(
             "Referrer-Policy", "strict-origin-when-cross-origin"
+        )
+        response.headers.setdefault(
+            "Content-Security-Policy", _CONTENT_SECURITY_POLICY
         )
 
         if app.config["SESSION_COOKIE_SECURE"]:

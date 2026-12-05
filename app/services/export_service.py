@@ -24,6 +24,7 @@ from reportlab.platypus import (
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 
 from app.services.shift_service import shift_duration_hours
+from app.services.text_utils import safe_cell
 
 HEADER_FILL = PatternFill(
     start_color="1F2937",
@@ -77,7 +78,7 @@ def build_shifts_workbook(shifts, title="Smeny"):
         sheet.cell(
             row=row_index,
             column=2,
-            value=f"{first_name} {last_name}",
+            value=safe_cell(f"{first_name} {last_name}"),
         )
         sheet.cell(row=row_index, column=3, value=shift_date)
         sheet.cell(row=row_index, column=4, value=start_time)
@@ -87,8 +88,8 @@ def build_shifts_workbook(shifts, title="Smeny"):
             column=6,
             value=round(shift_duration_hours(start_time, end_time), 2),
         )
-        sheet.cell(row=row_index, column=7, value=shift_type)
-        sheet.cell(row=row_index, column=8, value=department_name or "")
+        sheet.cell(row=row_index, column=7, value=safe_cell(shift_type))
+        sheet.cell(row=row_index, column=8, value=safe_cell(department_name or ""))
 
         row_index += 1
 

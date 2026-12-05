@@ -44,6 +44,7 @@ from app.orm_models import (
     User,
 )
 from app.orm_models import AvailabilityRule
+from app.services.text_utils import safe_cell
 
 logger = logging.getLogger(__name__)
 
@@ -726,10 +727,10 @@ def entries_to_csv(entries):
         writer.writerow(
             [
                 to_local(entry.created_at),
-                entry.username or "systém",
-                ENTITY_LABELS.get(entry.entity_type, entry.entity_type),
-                entry.action,
-                entry.summary,
+                safe_cell(entry.username or "systém"),
+                safe_cell(ENTITY_LABELS.get(entry.entity_type, entry.entity_type)),
+                safe_cell(entry.action),
+                safe_cell(entry.summary),
             ]
         )
 

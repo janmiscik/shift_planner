@@ -203,9 +203,32 @@ def get_user_by_username(username):
 
 
 def get_user_by_id(user_id):
-    """Načíta účet podľa ID (používa Flask-Login pri obnove session)."""
+    """Načíta účet podľa ID (interné použitie, bez kontroly session)."""
 
     return db.session.get(User, int(user_id))
+
+
+def get_user_by_session_id(session_id):
+    """Načíta účet podľa identifikátora zo session cookie (používa
+    Flask-Login). Vráti ``None``, ak je identifikátor v starom formáte
+    alebo sa odtlačok hesla nezhoduje (heslo sa medzitým zmenilo) -
+    používateľ sa musí prihlásiť znova."""
+
+    import hmac
+
+    try:
+        raw_id, fingerprint = str(session_id).split(":", 1)
+        user = db.session.get(User, int(raw_id))
+    except (ValueError, TypeError):
+        return None
+
+    if user is None:
+        return None
+
+    if not hmac.compare_digest(fingerprint, user.session_fingerprint()):
+        return None
+
+    return user
 
 
 def get_user_by_employee_id(employee_id):
@@ -241,6 +264,11 @@ def authenticate(username, password):
         return None
 
     if not verify_password(user, password):
+        return None
+
+    if not user.is_active:
+        # Deaktivovaný zamestnanec sa nesmie prihlásiť (správa je pre
+        # používateľa rovnaká ako pri zlom hesle - nevyzradí stav účtu).
         return None
 
     return user

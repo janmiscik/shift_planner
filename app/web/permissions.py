@@ -28,7 +28,7 @@ from app.services.access_service import (
     accessible_branch_ids,
 )
 from app.services.auth_service import (
-    get_user_by_id,
+    get_user_by_session_id,
 )
 from app.services.shift_service import (
     auto_publish_enabled,
@@ -139,7 +139,7 @@ def _employees_can_view_branch_calendar():
 
 @login_manager.user_loader
 def _load_user(user_id):
-    return get_user_by_id(user_id)
+    return get_user_by_session_id(user_id)
 
 
 @bp.before_request

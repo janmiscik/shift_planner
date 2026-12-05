@@ -33,7 +33,6 @@ from app.services.rate_limiter import RateLimitExceeded, limiter_from_env
 # nedáva zmysel.
 _EXEMPT_ENDPOINTS = {
     "main.login_page",            # vlastný LoginThrottle
-    "main.send_test_email_page",  # admin-only, zámerne zriedkavé
 }
 
 
