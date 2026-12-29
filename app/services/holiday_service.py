@@ -1,26 +1,26 @@
-"""Štátne sviatky a pracovné dni (Slovensko).
+"""Dni pracovného pokoja a pracovné dni na Slovensku.
 
-Pevné sviatky + pohyblivé (Veľký piatok a Veľkonočný pondelok podľa
-dátumu Veľkej noci). Zoznam zodpovedá zákonu o štátnych sviatkoch, dňoch
-pracovného pokoja a pamätných dňoch (1. 1., 6. 1., Veľký piatok,
-Veľkonočný pondelok, 1. 5., 8. 5., 5. 7., 29. 8., 1. 9., 15. 9., 1. 11.,
-17. 11., 24. 12., 25. 12., 26. 12.).
+Zoznam je určený pre pracovnoprávne výpočty (napr. príplatok za prácu
+vo sviatok), nie iba pre zoznam štátnych sviatkov. Nie každý štátny
+sviatok je podľa zákona zároveň dňom pracovného pokoja.
+
+Zohľadňuje aj prechodné ustanovenia:
+- 17. november bol dňom pracovného pokoja do roku 2024; od roku 2025
+  ním nie je,
+- 8. máj a 15. september sú v roku 2026 výnimočne pracovnými dňami,
+  od roku 2027 sú opäť dňami pracovného pokoja.
 """
 
 from datetime import date, timedelta
 
-# (mesiac, deň, názov)
+# Dni pracovného pokoja s pevným dátumom.
 _FIXED_HOLIDAYS = [
     (1, 1, "Deň vzniku Slovenskej republiky"),
     (1, 6, "Zjavenie Pána (Traja králi)"),
     (5, 1, "Sviatok práce"),
-    (5, 8, "Deň víťazstva nad fašizmom"),
     (7, 5, "Sviatok svätého Cyrila a svätého Metoda"),
     (8, 29, "Výročie Slovenského národného povstania"),
-    (9, 1, "Deň Ústavy Slovenskej republiky"),
-    (9, 15, "Sedembolestná Panna Mária"),
     (11, 1, "Sviatok všetkých svätých"),
-    (11, 17, "Deň boja za slobodu a demokraciu"),
     (12, 24, "Štedrý deň"),
     (12, 25, "Prvý sviatok vianočný"),
     (12, 26, "Druhý sviatok vianočný"),
@@ -48,12 +48,23 @@ def easter_sunday(year):
 
 
 def slovak_public_holidays(year):
-    """Slovník ``{date: názov}`` štátnych sviatkov v danom roku."""
+    """Slovník ``{date: názov}`` dní pracovného pokoja v danom roku."""
 
     if year not in _cache:
         holidays = {
             date(year, month, day): name for month, day, name in _FIXED_HOLIDAYS
         }
+
+        # 17. november bol dňom pracovného pokoja do roku 2024.
+        if year <= 2024:
+            holidays[date(year, 11, 17)] = "Deň boja za slobodu a demokraciu"
+
+        # Prechodné ustanovenie: v roku 2026 nie sú 8. máj a
+        # 15. september dňami pracovného pokoja.
+        if year != 2026:
+            holidays[date(year, 5, 8)] = "Deň víťazstva nad fašizmom"
+            holidays[date(year, 9, 15)] = "Sedembolestná Panna Mária"
+
         easter = easter_sunday(year)
         holidays[easter - timedelta(days=2)] = "Veľký piatok"
         holidays[easter + timedelta(days=1)] = "Veľkonočný pondelok"
@@ -68,7 +79,7 @@ def is_public_holiday(day):
 
 
 def is_working_day(day):
-    """Pracovný deň = pondelok až piatok, ktorý nie je štátnym sviatkom."""
+    """Pracovný deň = pondelok až piatok, ktorý nie je dňom pracovného pokoja."""
 
     return day.weekday() < 5 and not is_public_holiday(day)
 

@@ -39,29 +39,76 @@ def test_easter_sunday(year, expected):
 def test_slovak_public_holidays_2026():
     holidays = slovak_public_holidays(2026)
 
-    assert len(holidays) == 15
+    assert len(holidays) == 11
     assert holidays[date(2026, 4, 3)] == "Veľký piatok"
     assert holidays[date(2026, 4, 6)] == "Veľkonočný pondelok"
 
     for month, day in [
-        (1, 1), (1, 6), (5, 1), (5, 8), (7, 5), (8, 29), (9, 1), (9, 15),
-        (11, 1), (11, 17), (12, 24), (12, 25), (12, 26),
+        (1, 1), (1, 6), (5, 1), (7, 5), (8, 29), (11, 1),
+        (12, 24), (12, 25), (12, 26),
     ]:
         assert date(2026, month, day) in holidays
 
-    assert not is_public_holiday(date(2026, 4, 5))   # Veľkonočná nedeľa nie je v zozname
+    # V roku 2026 sú 8. máj a 15. september pracovnými dňami.
+    # 1. september a 17. november nie sú dňami pracovného pokoja.
+    for month, day in [(5, 8), (9, 1), (9, 15), (11, 17)]:
+        assert date(2026, month, day) not in holidays
+
+    assert not is_public_holiday(date(2026, 4, 5))  # Veľkonočná nedeľa nie je v zozname
+
+
+def test_slovak_public_holidays_historical_and_2027_rules():
+    holidays_2024 = slovak_public_holidays(2024)
+    holidays_2025 = slovak_public_holidays(2025)
+    holidays_2027 = slovak_public_holidays(2027)
+
+    # 17. november prestal byť dňom pracovného pokoja od roku 2025.
+    assert date(2024, 11, 17) in holidays_2024
+    assert date(2025, 11, 17) not in holidays_2025
+    assert date(2027, 11, 17) not in holidays_2027
+
+    # 8. máj a 15. september sa po výnimke v roku 2026 vracajú.
+    assert date(2025, 5, 8) in holidays_2025
+    assert date(2025, 9, 15) in holidays_2025
+    assert date(2027, 5, 8) in holidays_2027
+    assert date(2027, 9, 15) in holidays_2027
+
+    # 1. september nie je dňom pracovného pokoja.
+    assert date(2024, 9, 1) not in holidays_2024
+    assert date(2027, 9, 1) not in holidays_2027
+
+
+def test_slovak_public_holidays_2027_complete_calendar():
+    holidays = slovak_public_holidays(2027)
+
+    # V roku 2027 sa uplatňuje bežný režim: 8. máj a 15. september
+    # sú opäť dňami pracovného pokoja. Spolu je ich v kalendári 13.
+    assert len(holidays) == 13
+    assert holidays[date(2027, 5, 8)] == "Deň víťazstva nad fašizmom"
+    assert holidays[date(2027, 9, 15)] == "Sedembolestná Panna Mária"
+
+    # Štátne sviatky 1. september a 17. november nie sú dňami pracovného pokoja.
+    assert date(2027, 9, 1) not in holidays
+    assert date(2027, 11, 17) not in holidays
+
+    # 18. september je pamätný deň, nie deň pracovného pokoja.
+    assert date(2027, 9, 18) not in holidays
+
+    # 15. september 2027 je streda a znižuje počet pracovných dní v septembri.
+    assert not is_working_day(date(2027, 9, 15))
+    assert working_days_between(date(2027, 9, 1), date(2027, 9, 30)) == 21
 
 
 def test_working_days():
-    assert is_working_day(date(2026, 9, 2))          # streda
-    assert not is_working_day(date(2026, 9, 1))      # sviatok (utorok)
+    assert is_working_day(date(2026, 9, 1))          # utorok - pracovný deň
+    assert is_working_day(date(2026, 9, 15))         # výnimka pre rok 2026
     assert not is_working_day(date(2026, 9, 5))      # sobota
 
-    assert working_days_between(date(2026, 9, 1), date(2026, 9, 4)) == 3
+    assert working_days_between(date(2026, 9, 1), date(2026, 9, 4)) == 4
     assert working_days_between(date(2026, 9, 5), date(2026, 9, 6)) == 0
     assert working_days_between(date(2026, 9, 7), date(2026, 9, 7)) == 1
     assert working_days_between(date(2026, 9, 10), date(2026, 9, 9)) == 0
-    assert working_days_between(date(2026, 9, 1), date(2026, 9, 30)) == 20
+    assert working_days_between(date(2026, 9, 1), date(2026, 9, 30)) == 22
 
 
 # ---------------------------------------------------------------------
@@ -75,9 +122,9 @@ def test_working_days():
         ("2026-09-04", "22:00", "06:00", 8, 8, 6, 0, 0),      # piatok -> sobota
         ("2026-09-05", "22:00", "06:00", 8, 8, 2, 6, 0),      # sobota -> nedeľa
         ("2026-09-06", "22:00", "06:00", 8, 8, 0, 2, 0),      # nedeľa -> pondelok
-        ("2026-09-01", "06:00", "14:00", 8, 0, 0, 0, 8),      # sviatok
-        ("2026-08-31", "22:00", "06:00", 8, 8, 0, 0, 6),      # noc pred sviatkom
-        ("2026-09-01", "22:00", "06:00", 8, 8, 0, 0, 2),      # noc zo sviatku
+        ("2026-09-01", "06:00", "14:00", 8, 0, 0, 0, 0),      # 1. september nie je deň pracovného pokoja
+        ("2026-08-31", "22:00", "06:00", 8, 8, 0, 0, 0),      # noc pred pracovným dňom
+        ("2026-09-01", "22:00", "06:00", 8, 8, 0, 0, 0),      # noc z pracovného dňa
         ("2026-09-07", "18:00", "23:00", 5, 1, 0, 0, 0),      # večer, 1 h nočná
         ("2026-09-07", "04:00", "12:00", 8, 2, 0, 0, 0),      # skoro ráno, 2 h nočné
         ("2026-09-07", "00:00", "08:00", 8, 6, 0, 0, 0),      # od polnoci
@@ -139,7 +186,8 @@ def hw(tmp_path):
         def shift(emp, day, start, end, published=True, month="09"):
             add_shift(emp, f"2026-{month}-{day}", start, end, "Ranná", published=published)
 
-        shift(ids["anna"], "01", "06:00", "14:00")      # sviatok
+        shift(ids["anna"], "01", "06:00", "14:00")      # 1. september je štátny sviatok, ale pracovný deň
+        shift(ids["anna"], "01", "06:00", "14:00", month="05")  # 1. máj - deň pracovného pokoja
         shift(ids["anna"], "04", "22:00", "06:00")      # piatok -> sobota
         shift(ids["anna"], "05", "22:00", "06:00")      # sobota -> nedeľa
         shift(ids["anna"], "07", "06:00", "14:00")
@@ -193,20 +241,29 @@ def test_report_totals_per_employee(hw):
     assert anna.night == pytest.approx(24)
     assert anna.saturday == pytest.approx(8)     # 6 h (pi->so) + 2 h (so)
     assert anna.sunday == pytest.approx(6)
-    assert anna.holiday == pytest.approx(8)
-    assert anna.absence_days == {"Dovolenka": 2, "PN": 0, "OČR": 0, "Náhradné voľno": 0}
+    assert anna.holiday == pytest.approx(0)
+    assert anna.absence_days == {"Dovolenka": 3, "PN": 0, "OČR": 0, "Náhradné voľno": 0}
 
     cyril = rows["Cyril Tretí"]
     assert (cyril.shifts, cyril.hours, cyril.night) == (2, pytest.approx(13), pytest.approx(1))
-    assert cyril.absence_days["PN"] == 2        # 14., (15. sviatok), 16.
+    assert cyril.absence_days["PN"] == 3        # 14., 15. a 16. september sú pracovné dni
 
     boris = rows["Boris Druhý"]
     assert boris.hours == pytest.approx(8) and boris.absence_days["Dovolenka"] == 5
 
-    assert rep.working_days == 20
+    assert rep.working_days == 22
     assert rep.totals.shifts == 9
     assert rep.totals.hours == pytest.approx(65)
-    assert rep.totals.absence_days["Dovolenka"] == 7
+    assert rep.totals.absence_days["Dovolenka"] == 8
+
+
+def test_report_counts_work_on_a_real_day_of_rest(hw):
+    may = by_name(report(hw, month=5))
+
+    anna = may["Anna Prvá"]
+    assert anna.shifts == 1
+    assert anna.hours == pytest.approx(8)
+    assert anna.holiday == pytest.approx(8)
 
 
 def test_employees_without_activity_are_left_out_and_sorted_by_surname(hw):
@@ -260,7 +317,7 @@ def test_page_for_admin_and_manager(hw):
     assert "Prehľad hodín" in admin_html
     assert "Anna Prvá" in admin_html and "Boris Druhý" in admin_html
     assert "65,00" in admin_html                     # súčet za všetky pobočky
-    assert "pracovných dní: <strong>20</strong>" in admin_html
+    assert "pracovných dní: <strong>22</strong>" in admin_html
 
     manager_html = login(hw, "mgr_a", "managerpass1").get("/reports/hours?year=2026&month=9").get_data(as_text=True)
 
@@ -327,8 +384,8 @@ def test_xlsx_export(hw):
 
     anna = [row for row in overview if row[0] == "Anna Prvá"][0]
     assert anna[1] == "Košice" and anna[2] == 6 and anna[3] == 44
-    assert anna[4] == 24 and anna[5] == 8 and anna[6] == 6 and anna[7] == 8
-    assert anna[8] == 2                      # dovolenka, prac. dni
+    assert anna[4] == 24 and anna[5] == 8 and anna[6] == 6 and anna[7] == 0
+    assert anna[8] == 3                      # dovolenka, prac. dni
 
     assert overview[-1][0] == "Spolu" and overview[-1][3] == 65
 
@@ -337,7 +394,7 @@ def test_xlsx_export(hw):
     assert any(row[0] == "Anna Prvá" and row[13] == "koncept" for row in details[1:])
 
     notes = " ".join(str(c) for row in workbook["Poznámky"].iter_rows(values_only=True) for c in row if c)
-    assert "dátumu jej začiatku" in notes and "Pracovných dní v mesiaci: 20" in notes
+    assert "dátumu jej začiatku" in notes and "Pracovných dní v mesiaci: 22" in notes
 
 
 def test_xlsx_export_respects_scope_and_published_filter(hw):
