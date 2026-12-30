@@ -22,6 +22,13 @@ from app.services.auth_service import (
     set_username,
     username_exists,
 )
+from app.services.employment_service import (
+    RELATIONSHIP_TYPE_LABELS,
+    add_employment_relationship,
+    get_employee_employment_relationships,
+    get_employment_relationship,
+    update_employment_relationship,
+)
 from app.services.employee_service import (
     add_employee,
     get_employee,
@@ -53,6 +60,7 @@ from app.web.forms import (
     CredentialsForm,
     EmployeeDepartmentForm,
     EmployeeForm,
+    EmploymentRelationshipForm,
 )
 
 from app.web.core import bp
@@ -156,6 +164,7 @@ def edit_employee_page(employee_id):
 
     assignments = get_employee_departments(employee_id)
     total_weekly_hours = get_employee_department_hours(employee_id)
+    employment_relationships = get_employee_employment_relationships(employee_id)
     employee_user = get_user_by_employee_id(employee_id)
     credentials_form = CredentialsForm()
 
@@ -171,6 +180,8 @@ def edit_employee_page(employee_id):
                 "edit_employee.html",
                 employee=employee,
                 assignments=assignments,
+                employment_relationships=employment_relationships,
+                relationship_type_labels=RELATIONSHIP_TYPE_LABELS,
                 total_weekly_hours=total_weekly_hours,
                 employee_user=employee_user,
                 credentials_form=credentials_form,
@@ -192,11 +203,86 @@ def edit_employee_page(employee_id):
         "edit_employee.html",
         employee=employee,
         assignments=assignments,
+        employment_relationships=employment_relationships,
+        relationship_type_labels=RELATIONSHIP_TYPE_LABELS,
         total_weekly_hours=total_weekly_hours,
         employee_user=employee_user,
         credentials_form=credentials_form,
         form=form,
         branches=get_branches(),
+    )
+
+
+@bp.route(
+    "/employees/<int:employee_id>/employment/add",
+    methods=["GET", "POST"],
+)
+def add_employment_relationship_page(employee_id):
+    employee = get_employee(employee_id)
+    if employee is None:
+        return "Zamestnanec neexistuje.", 404
+
+    form = EmploymentRelationshipForm()
+    if form.validate_on_submit():
+        try:
+            add_employment_relationship(
+                employee_id, form.relationship_type.data, form.title.data,
+                form.weekly_hours.data, form.valid_from.data,
+                form.valid_to.data, form.student_status_confirmed.data,
+            )
+        except (ValueError, TypeError) as error:
+            flash(str(error), "error")
+        else:
+            flash("Pracovný vzťah bol pridaný.", "success")
+            return redirect(f"/employees/edit/{employee_id}")
+
+    return render_template(
+        "employment_relationship_form.html", employee=employee, form=form,
+        page_title="Pridať pracovný vzťah",
+    )
+
+
+@bp.route(
+    "/employees/<int:employee_id>/employment/<int:relationship_id>/edit",
+    methods=["GET", "POST"],
+)
+def edit_employment_relationship_page(employee_id, relationship_id):
+    employee = get_employee(employee_id)
+    if employee is None:
+        return "Zamestnanec neexistuje.", 404
+    relationship = get_employment_relationship(relationship_id)
+    if relationship is None or relationship.employee_id != employee_id:
+        return "Pracovný vzťah neexistuje.", 404
+
+    form = EmploymentRelationshipForm()
+    if request.method == "GET":
+        form.relationship_type.data = relationship.relationship_type
+        form.title.data = relationship.title
+        form.weekly_hours.data = relationship.weekly_hours
+        form.valid_from.data = relationship.valid_from or None
+        form.valid_to.data = relationship.valid_to or None
+        form.student_status_confirmed.data = bool(
+            relationship.student_status_confirmed
+        )
+
+    if form.validate_on_submit():
+        try:
+            update_employment_relationship(
+                relationship_id, form.relationship_type.data,
+                form.title.data, form.weekly_hours.data,
+                form.valid_from.data, form.valid_to.data,
+                form.student_status_confirmed.data,
+            )
+        except (ValueError, TypeError) as error:
+            flash(str(error), "error")
+        else:
+            flash("Pracovný vzťah bol upravený.", "success")
+            return redirect(f"/employees/edit/{employee_id}")
+
+    return render_template(
+        "employment_relationship_form.html", employee=employee,
+        relationship=relationship, form=form,
+        page_title="Upraviť pracovný vzťah",
     )
 
 
@@ -282,6 +368,7 @@ def create_employee_credentials_page(employee_id):
 
     assignments = get_employee_departments(employee_id)
     total_weekly_hours = get_employee_department_hours(employee_id)
+    employment_relationships = get_employee_employment_relationships(employee_id)
     employee_form = EmployeeForm()
     employee_form.first_name.data = employee.first_name
     employee_form.last_name.data = employee.last_name
@@ -292,6 +379,8 @@ def create_employee_credentials_page(employee_id):
         "edit_employee.html",
         employee=employee,
         assignments=assignments,
+        employment_relationships=employment_relationships,
+        relationship_type_labels=RELATIONSHIP_TYPE_LABELS,
         total_weekly_hours=total_weekly_hours,
         employee_user=None,
         credentials_form=form,

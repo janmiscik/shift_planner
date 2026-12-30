@@ -87,6 +87,11 @@ def build_branch(key, token):
         employee_id=ids["e1"]
     ).one().id
 
+    from app.orm_models import EmploymentRelationship
+    ids["relationship_id"] = db.session.query(EmploymentRelationship).filter_by(
+        employee_id=ids["e1"]
+    ).one().id
+
     def shift(employee, offset, published=True):
         return add_shift(
             ids[employee], iso(offset), "06:00", "14:00", "Ranná", published=published
@@ -346,6 +351,12 @@ RECIPES = {
     ], legit="admin"),
     "update_employee_manager_page": Recipe([
         Req("POST", "/employees/{employee_id}/manager", {"manager_enabled": "1", "branch_ids": "{branch_id}"}),
+    ], legit="admin"),
+    "add_employment_relationship_page": Recipe([
+        Req("GET", "/employees/{employee_no_account_id}/employment/add"),
+    ], legit="admin"),
+    "edit_employment_relationship_page": Recipe([
+        Req("GET", "/employees/{employee_id}/employment/{relationship_id}/edit"),
     ], legit="admin"),
     "edit_employee_page": Recipe([
         Req("GET", "/employees/edit/{employee_id}"),

@@ -97,6 +97,39 @@ class DepartmentForm(FlaskForm):
     )
 
 
+
+
+class EmploymentRelationshipForm(FlaskForm):
+    relationship_type = SelectField(
+        "Typ pracovného vzťahu",
+        choices=[
+            ("employment", "Pracovný pomer"),
+            ("dpc", "Dohoda o pracovnej činnosti (DPČ)"),
+            ("seasonal_dpc", "Sezónna DPČ"),
+            ("student_agreement", "Dohoda o brigádnickej práci študentov"),
+            ("work_agreement", "Dohoda o vykonaní práce"),
+        ],
+        validators=[DataRequired(message="Vyber typ pracovného vzťahu.")],
+    )
+    title = StringField(
+        "Druh práce / označenie",
+        validators=[
+            DataRequired(message="Zadaj druh práce alebo označenie."),
+            Length(max=150),
+        ],
+    )
+    weekly_hours = FloatField(
+        "Týždenný rozsah hodín",
+        validators=[
+            Optional(),
+            NumberRange(min=0.1, max=168, message="Rozsah musí byť od 0.1 do 168 hodín."),
+        ],
+    )
+    valid_from = DateField("Platný od", validators=[Optional()])
+    valid_to = DateField("Platný do", validators=[Optional()])
+    student_status_confirmed = BooleanField("Potvrdzujem platný štatút študenta")
+
+
 class EmployeeDepartmentForm(FlaskForm):
     department_id = SelectField(
         "Oddelenie",

@@ -161,6 +161,77 @@
 <div class="page-header" style="margin-top: 30px;">
 
     <div>
+        <h2>Pracovné vzťahy a dohody</h2>
+        <p>
+            Samostatné pracovné zmluvy a dohody tejto osoby.
+            Priradenie k oddeleniam (multiskill) sa spravuje nižšie nezávisle.
+        </p>
+    </div>
+
+    <a class="btn" href="/employees/{{ employee.id }}/employment/add">
+        + Pridať pracovný vzťah
+    </a>
+
+</div>
+
+<div class="card">
+    {% if employment_relationships %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Typ</th>
+                    <th>Druh práce / označenie</th>
+                    <th>Fond / týždeň</th>
+                    <th>Platnosť</th>
+                    <th>Stav</th>
+                    <th>Akcie</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for relationship in employment_relationships %}
+                    <tr>
+                        <td>
+                            <strong>{{ relationship_type_labels.get(relationship.relationship_type, relationship.relationship_type) }}</strong>
+                            {% if relationship.is_default %}
+                                <small style="display:block;color:var(--muted);">Pôvodný pracovný vzťah</small>
+                            {% endif %}
+                        </td>
+                        <td>{{ relationship.title }}</td>
+                        <td>
+                            {% if relationship.weekly_hours is not none %}
+                                {{ relationship.weekly_hours }} h
+                            {% else %}
+                                Podľa ročného limitu
+                            {% endif %}
+                        </td>
+                        <td>
+                            {{ relationship.valid_from or "—" }}
+                            {% if relationship.valid_to %} – {{ relationship.valid_to }}{% else %} – otvorená{% endif %}
+                        </td>
+                        <td>
+                            <span class="status-active">Evidovaný</span>
+                        </td>
+                        <td>
+                            <a class="btn btn-small" href="/employees/{{ employee.id }}/employment/{{ relationship.id }}/edit">
+                                ✏️ Upraviť
+                            </a>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <div class="empty">
+            <p>Zatiaľ nie je evidovaný žiadny pracovný vzťah.</p>
+            <a class="btn" href="/employees/{{ employee.id }}/employment/add">Pridať pracovný vzťah</a>
+        </div>
+    {% endif %}
+</div>
+
+
+<div class="page-header" style="margin-top: 30px;">
+
+    <div>
         <h2>Oddelenia zamestnanca</h2>
 
         <p>
