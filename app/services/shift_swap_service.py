@@ -365,10 +365,24 @@ def approve_swap(swap_id, user_id, decision_note=None, today=None):
             return False, [*stale, "Žiadosť zamietni alebo požiadaj o novú."]
 
         try:
+            from app.services.employment_service import (
+                resolve_employment_relationship_id,
+            )
+
             offered.employee_id = colleague.id
+            offered.employment_relationship_id = (
+                resolve_employment_relationship_id(
+                    colleague.id, on_date=offered.shift_date
+                )
+            )
 
             if counter is not None:
                 counter.employee_id = proposer.id
+                counter.employment_relationship_id = (
+                    resolve_employment_relationship_id(
+                        proposer.id, on_date=counter.shift_date
+                    )
+                )
 
             # Po prehodení musí NOVÉ pridelenie spĺňať všetky pravidlá.
             db.session.flush()

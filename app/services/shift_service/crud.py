@@ -24,6 +24,7 @@ def add_shift(
     shift_type,
     department_id=None,
     published=None,
+    employment_relationship_id=None,
 ):
     """Pridá smenu konkrétnemu zamestnancovi.
 
@@ -34,8 +35,19 @@ def add_shift(
     if published is None:
         published = auto_publish_enabled()
 
+    from app.services.employment_service import (
+        resolve_employment_relationship_id,
+    )
+
+    employment_relationship_id = resolve_employment_relationship_id(
+        employee_id,
+        employment_relationship_id,
+        on_date=shift_date,
+    )
+
     shift = Shift(
         employee_id=employee_id,
+        employment_relationship_id=employment_relationship_id,
         shift_date=shift_date,
         start_time=start_time,
         end_time=end_time,
@@ -59,6 +71,7 @@ def update_shift(
     end_time,
     shift_type,
     department_id=None,
+    employment_relationship_id=None,
 ):
     """Upraví existujúcu smenu."""
 
@@ -67,7 +80,24 @@ def update_shift(
     if shift is None:
         return
 
+    from app.services.employment_service import (
+        resolve_employment_relationship_id,
+    )
+
+    if (
+        employment_relationship_id is None
+        and shift.employee_id == int(employee_id)
+    ):
+        employment_relationship_id = shift.employment_relationship_id
+
+    employment_relationship_id = resolve_employment_relationship_id(
+        employee_id,
+        employment_relationship_id,
+        on_date=shift_date,
+    )
+
     shift.employee_id = employee_id
+    shift.employment_relationship_id = employment_relationship_id
     shift.shift_date = shift_date
     shift.start_time = start_time
     shift.end_time = end_time

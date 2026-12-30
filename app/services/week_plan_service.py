@@ -77,6 +77,7 @@ class PlanEntry:
     shift_type: str
     department_id: int | None
     department_name: str | None
+    employment_relationship_id: int | None = None
 
 
 @dataclass
@@ -119,6 +120,7 @@ def entries_from_week(monday, branch_id):
                 shift_type=shift.shift_type,
                 department_id=shift.department_id,
                 department_name=shift.department_name,
+                employment_relationship_id=shift.employment_relationship_id,
             )
         )
 
@@ -150,6 +152,7 @@ def entries_from_template(template_id):
             shift_type=entry.shift_type,
             department_id=entry.department_id,
             department_name=department_name,
+            employment_relationship_id=entry.employment_relationship_id,
         )
         for entry, first_name, last_name, department_name in rows
     ]
@@ -216,6 +219,22 @@ def _run_plan(entries, target_monday, commit):
             # sa drží (najmä pri PostgreSQL) až do commitu/rollbacku na
             # konci celého plánu, nielen do konca tohto bloku - to je
             # žiaduce, kopírovanie týždňa je jedna transakcia.
+            from app.services.employment_service import (
+                resolve_employment_relationship_id,
+            )
+
+            try:
+                employment_relationship_id = (
+                    resolve_employment_relationship_id(
+                        entry.employee_id,
+                        entry.employment_relationship_id,
+                        on_date=shift_date,
+                    )
+                )
+            except ValueError as error:
+                row.reasons.append(str(error))
+                continue
+
             with lock_employee_for_write(entry.employee_id):
                 errors = validate_shift(
                     entry.employee_id,
@@ -232,6 +251,9 @@ def _run_plan(entries, target_monday, commit):
                 db.session.add(
                     Shift(
                         employee_id=entry.employee_id,
+                        employment_relationship_id=(
+                            employment_relationship_id
+                        ),
                         shift_date=shift_date,
                         start_time=entry.start_time,
                         end_time=entry.end_time,
@@ -325,6 +347,7 @@ def save_template_from_week(name, branch_id, source_monday):
                 end_time=entry.end_time,
                 shift_type=entry.shift_type,
                 department_id=entry.department_id,
+                employment_relationship_id=entry.employment_relationship_id,
             )
         )
 

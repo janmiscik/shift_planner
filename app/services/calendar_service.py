@@ -93,6 +93,7 @@ def shifts_to_fullcalendar_events(shifts, draft_ids=None, unavailable_ids=None):
             department_id,
             department_name,
             created_at,
+            employment_relationship_id,
         ) = shift
 
         # Nočná smena (koniec <= začiatok) v skutočnosti končí až

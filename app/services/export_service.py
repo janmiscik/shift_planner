@@ -72,6 +72,7 @@ def build_shifts_workbook(shifts, title="Smeny"):
             department_id,
             department_name,
             created_at,
+            employment_relationship_id,
         ) = shift
 
         sheet.cell(row=row_index, column=1, value=shift_id)
@@ -186,6 +187,7 @@ def build_shifts_pdf(shifts, title="Harmonogram smien"):
             department_id,
             department_name,
             created_at,
+            employment_relationship_id,
         ) = shift
 
         table_data.append(
@@ -300,6 +302,7 @@ def build_shifts_ics(shifts, calendar_name="Shift Planner"):
             department_id,
             department_name,
             created_at,
+            employment_relationship_id,
         ) = shift
 
         start_date_obj = date.fromisoformat(shift_date)

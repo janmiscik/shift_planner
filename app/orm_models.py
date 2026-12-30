@@ -70,6 +70,9 @@ class Employee(db.Model):
     position = db.Column(db.String, nullable=False)
     employment_type = db.Column(db.String, nullable=False)
     weekly_hours = db.Column(db.Float, nullable=True)
+    # Dátum narodenia sa používa výhradne na správne určenie pravidiel
+    # pre mladistvých podľa Zákonníka práce. Staršie záznamy môžu byť NULL.
+    birth_date = db.Column(db.String, nullable=True)
     active = db.Column(db.Integer, nullable=False, default=1)
     branch_id = db.Column(
         db.Integer,
@@ -78,6 +81,13 @@ class Employee(db.Model):
     )
 
     branch = db.relationship("Branch", back_populates="employees")
+
+    employment_relationships = db.relationship(
+        "EmploymentRelationship",
+        back_populates="employee",
+        cascade="all, delete-orphan",
+        order_by="EmploymentRelationship.id",
+    )
 
     shifts = db.relationship(
         "Shift",
@@ -112,6 +122,50 @@ class Employee(db.Model):
 
     def __repr__(self):
         return f"<Employee {self.id} {self.first_name} {self.last_name}>"
+
+
+class EmploymentRelationship(db.Model):
+    """Samostatný pracovnoprávny vzťah jednej osoby u zamestnávateľa.
+
+    Nie je to priradenie k oddeleniu: zamestnanec si zachováva svoje
+    multiskill väzby v ``EmployeeDepartment`` nezávisle od zmlúv/dohôd.
+    """
+
+    __tablename__ = "employment_relationships"
+
+    id = db.Column(db.Integer, primary_key=True)
+    employee_id = db.Column(
+        db.Integer,
+        db.ForeignKey("employees.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    # employment, dpc, seasonal_dpc, student_agreement, work_agreement
+    relationship_type = db.Column(db.String, nullable=False)
+    # Označenie / druh práce; pri viacerých pracovných pomeroch pomáha
+    # rozlíšiť samostatne dohodnuté práce podľa § 50 Zákonníka práce.
+    title = db.Column(db.String, nullable=False)
+    weekly_hours = db.Column(db.Float, nullable=True)
+    valid_from = db.Column(db.String, nullable=True)
+    valid_to = db.Column(db.String, nullable=True)
+    is_default = db.Column(
+        db.Integer, nullable=False, default=0, server_default="0"
+    )
+    student_status_confirmed = db.Column(
+        db.Integer, nullable=False, default=0, server_default="0"
+    )
+    created_at = db.Column(db.String, nullable=True)
+
+    employee = db.relationship(
+        "Employee", back_populates="employment_relationships"
+    )
+    shifts = db.relationship("Shift", back_populates="employment_relationship")
+
+    def __repr__(self):
+        return (
+            f"<EmploymentRelationship {self.id} employee={self.employee_id} "
+            f"{self.relationship_type} {self.title!r}>"
+        )
 
 
 class Department(db.Model):
@@ -211,8 +265,22 @@ class Shift(db.Model):
         db.Integer, nullable=False, default=0, server_default="0"
     )
 
+    employment_relationship_id = db.Column(
+        db.Integer,
+        db.ForeignKey(
+            "employment_relationships.id",
+            ondelete="SET NULL",
+            name="fk_shifts_employment_relationship_id",
+        ),
+        nullable=True,
+        index=True,
+    )
+
     employee = db.relationship("Employee", back_populates="shifts")
     department = db.relationship("Department")
+    employment_relationship = db.relationship(
+        "EmploymentRelationship", back_populates="shifts"
+    )
 
     def __repr__(self):
         return (
@@ -279,10 +347,21 @@ class ShiftTemplateEntry(db.Model):
         db.ForeignKey("departments.id", ondelete="RESTRICT"),
         nullable=True,
     )
+    employment_relationship_id = db.Column(
+        db.Integer,
+        db.ForeignKey(
+            "employment_relationships.id",
+            ondelete="SET NULL",
+            name="fk_shift_template_entries_employment_relationship_id",
+        ),
+        nullable=True,
+        index=True,
+    )
 
     template = db.relationship("ShiftTemplate", back_populates="entries")
     employee = db.relationship("Employee")
     department = db.relationship("Department")
+    employment_relationship = db.relationship("EmploymentRelationship")
 
 
 class Absence(db.Model):

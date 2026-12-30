@@ -9,7 +9,7 @@ Riadky zamestnanca (``get_employee`` / ``get_employees``) sú SQLAlchemy
 from sqlalchemy import select
 
 from app.extensions import db
-from app.orm_models import Branch, Employee
+from app.orm_models import Branch, Employee, EmploymentRelationship
 
 
 def add_employee(
@@ -33,6 +33,17 @@ def add_employee(
     )
 
     db.session.add(employee)
+    db.session.flush()
+    db.session.add(
+        EmploymentRelationship(
+            employee_id=employee.id,
+            relationship_type="employment",
+            title=position,
+            weekly_hours=weekly_hours,
+            is_default=1,
+            student_status_confirmed=0,
+        )
+    )
     db.session.commit()
 
     return employee.id
@@ -97,6 +108,18 @@ def update_employee(
     employee.last_name = last_name
     employee.position = position
     employee.weekly_hours = weekly_hours
+
+    # Starý formulár zamestnanca zatiaľ upravuje jeho pôvodný/predvolený
+    # pracovný pomer. Ďalšie zmluvy a dohody sa spravujú samostatne.
+    default_relationship = db.session.execute(
+        select(EmploymentRelationship).where(
+            EmploymentRelationship.employee_id == employee_id,
+            EmploymentRelationship.is_default == 1,
+        )
+    ).scalars().first()
+    if default_relationship is not None:
+        default_relationship.title = position
+        default_relationship.weekly_hours = weekly_hours
 
     db.session.commit()
 

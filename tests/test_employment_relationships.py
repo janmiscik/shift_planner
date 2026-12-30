@@ -1,0 +1,365 @@
+"""Dátový model pracovných pomerov a dohôd oddelený od multiskillu."""
+
+import pytest
+
+
+def _world(tmp_path):
+    from app.extensions import db
+    from app.web.app import create_app
+
+    app = create_app(database_path=tmp_path / "employment.db")
+    app.config.update(TESTING=True)
+    with app.app_context():
+        db.create_all()
+    return app
+
+
+def test_employee_gets_default_employment_relationship(tmp_path):
+    from app.extensions import db
+    from app.orm_models import EmploymentRelationship
+    from app.services.branch_service import get_default_branch_id
+    from app.services.employee_service import add_employee
+    from app.services.employment_service import (
+        get_default_employment_relationship,
+        get_employee_employment_relationships,
+    )
+
+    app = _world(tmp_path)
+    with app.app_context():
+        employee_id = add_employee(
+            "Anna", "Prvá", "Predavačka", 40,
+            branch_id=get_default_branch_id(),
+        )
+
+        default = get_default_employment_relationship(employee_id)
+        rows = get_employee_employment_relationships(employee_id)
+
+        assert default is not None
+        assert default.relationship_type == "employment"
+        assert default.title == "Predavačka"
+        assert default.weekly_hours == 40
+        assert default.is_default == 1
+        assert len(rows) == 1
+        assert db.session.query(EmploymentRelationship).count() == 1
+
+
+def test_one_employee_can_have_multiple_distinct_relationships(tmp_path):
+    from app.services.branch_service import get_default_branch_id
+    from app.services.employee_service import add_employee
+    from app.services.employment_service import (
+        add_employment_relationship,
+        get_employee_employment_relationships,
+    )
+
+    app = _world(tmp_path)
+    with app.app_context():
+        employee_id = add_employee(
+            "Ján", "Druhý", "Operátor", 20,
+            branch_id=get_default_branch_id(),
+        )
+        second_id = add_employment_relationship(
+            employee_id,
+            "employment",
+            "Skladník",
+            weekly_hours=15,
+            valid_from="2027-01-01",
+        )
+
+        relationships = get_employee_employment_relationships(employee_id)
+        assert len(relationships) == 2
+        assert relationships[0].is_default == 1
+        assert relationships[1].id == second_id
+        assert sum(row.weekly_hours for row in relationships) == 35
+
+
+
+def test_multiple_employment_contracts_require_different_work_kind(tmp_path):
+    from app.services.branch_service import get_default_branch_id
+    from app.services.employee_service import add_employee
+    from app.services.employment_service import add_employment_relationship
+
+    app = _world(tmp_path)
+    with app.app_context():
+        employee_id = add_employee(
+            "Jozef", "Pracovný", "Predavač", 20,
+            branch_id=get_default_branch_id(),
+        )
+        with pytest.raises(ValueError, match="práce iného druhu"):
+            add_employment_relationship(
+                employee_id, "employment", "Predavač", weekly_hours=15
+            )
+
+
+def test_agreement_limits_are_validated_when_relationship_is_created(tmp_path):
+    from app.services.branch_service import get_default_branch_id
+    from app.services.employee_service import add_employee
+    from app.services.employment_service import add_employment_relationship
+
+    app = _world(tmp_path)
+    with app.app_context():
+        employee_id = add_employee(
+            "Peter", "Brigádnik", "Pomocník", 40,
+            branch_id=get_default_branch_id(),
+        )
+
+        with pytest.raises(ValueError, match="10 hodín"):
+            add_employment_relationship(
+                employee_id, "dpc", "Výpomoc", weekly_hours=11
+            )
+
+        with pytest.raises(ValueError, match="20 hodín"):
+            add_employment_relationship(
+                employee_id,
+                "student_agreement",
+                "Brigáda",
+                weekly_hours=21,
+                student_status_confirmed=True,
+            )
+
+        with pytest.raises(ValueError, match="štatút študenta"):
+            add_employment_relationship(
+                employee_id,
+                "student_agreement",
+                "Brigáda",
+                weekly_hours=10,
+            )
+
+        dpc_id = add_employment_relationship(
+            employee_id, "dpc", "Príležitostná výpomoc", weekly_hours=10
+        )
+        student_id = add_employment_relationship(
+            employee_id,
+            "student_agreement",
+            "Študentská brigáda",
+            weekly_hours=20,
+            student_status_confirmed=True,
+        )
+        assert dpc_id and student_id and dpc_id != student_id
+
+
+def test_new_shifts_default_to_employee_primary_relationship(tmp_path):
+    from app.services.branch_service import get_default_branch_id
+    from app.services.employee_service import add_employee
+    from app.services.employment_service import (
+        add_employment_relationship,
+        get_default_employment_relationship,
+    )
+    from app.services.shift_service import add_shift, get_shift
+
+    app = _world(tmp_path)
+    with app.app_context():
+        employee_id = add_employee(
+            "Mária", "Tretia", "Predavačka", 20,
+            branch_id=get_default_branch_id(),
+        )
+        default = get_default_employment_relationship(employee_id)
+        second_id = add_employment_relationship(
+            employee_id, "employment", "Skladníčka", weekly_hours=15
+        )
+
+        first_shift_id = add_shift(
+            employee_id, "2027-01-04", "06:00", "10:00", "Ranná"
+        )
+        second_shift_id = add_shift(
+            employee_id,
+            "2027-01-04",
+            "10:00",
+            "14:00",
+            "Medzismena",
+            employment_relationship_id=second_id,
+        )
+
+        from app.extensions import db
+        from app.orm_models import Shift
+
+        first = db.session.get(Shift, first_shift_id)
+        second = db.session.get(Shift, second_shift_id)
+        assert first.employment_relationship_id == default.id
+        assert second.employment_relationship_id == second_id
+
+        from app.services.shift_service import update_shift
+
+        update_shift(
+            second_shift_id,
+            employee_id,
+            "2027-01-04",
+            "10:00",
+            "14:30",
+            "Medzismena",
+        )
+        db.session.refresh(second)
+        assert second.employment_relationship_id == second_id
+
+
+
+def test_week_templates_preserve_the_selected_employment_relationship(tmp_path):
+    from datetime import date
+
+    from sqlalchemy import select
+
+    from app.extensions import db
+    from app.orm_models import Shift
+    from app.services.branch_service import get_default_branch_id
+    from app.services.employee_service import add_employee
+    from app.services.employment_service import add_employment_relationship
+    from app.services.shift_service import add_shift
+    from app.services.week_plan_service import (
+        entries_from_template,
+        run_plan,
+        save_template_from_week,
+    )
+
+    app = _world(tmp_path)
+    with app.app_context():
+        branch_id = get_default_branch_id()
+        employee_id = add_employee(
+            "Eva", "Multizmluva", "Predavačka", 20,
+            branch_id=branch_id,
+        )
+        second_id = add_employment_relationship(
+            employee_id, "employment", "Skladníčka", weekly_hours=15
+        )
+        add_shift(
+            employee_id,
+            "2027-01-04",
+            "06:00",
+            "10:00",
+            "Ranná",
+            employment_relationship_id=second_id,
+        )
+
+        template_id, error = save_template_from_week(
+            "Druhá zmluva", branch_id, date(2027, 1, 4)
+        )
+        assert error is None
+
+        entries = entries_from_template(template_id)
+        assert len(entries) == 1
+        assert entries[0].employment_relationship_id == second_id
+
+        results = run_plan(entries, date(2027, 1, 11), commit=True)
+        assert len(results) == 1 and results[0].status == "create"
+        copied = db.session.execute(
+            select(Shift).where(
+                Shift.employee_id == employee_id,
+                Shift.shift_date == "2027-01-11",
+            )
+        ).scalar_one()
+        assert copied.employment_relationship_id == second_id
+
+
+def test_relationship_cannot_be_assigned_to_another_employee(tmp_path):
+    from app.services.branch_service import get_default_branch_id
+    from app.services.employee_service import add_employee
+    from app.services.employment_service import (
+        add_employment_relationship,
+        resolve_employment_relationship_id,
+    )
+
+    app = _world(tmp_path)
+    with app.app_context():
+        branch_id = get_default_branch_id()
+        first_employee = add_employee("A", "A", "Operátor", 20, branch_id)
+        second_employee = add_employee("B", "B", "Operátor", 20, branch_id)
+        relationship_id = add_employment_relationship(
+            first_employee, "employment", "Iný druh práce", 10
+        )
+
+        with pytest.raises(ValueError, match="nepatrí vybranému"):
+            resolve_employment_relationship_id(
+                second_employee, relationship_id, on_date="2027-01-05"
+            )
+
+
+def test_migration_backfills_existing_shifts_and_templates(tmp_path):
+    import sqlalchemy as sa
+    from flask_migrate import upgrade
+
+    from app.extensions import db
+    from app.web.app import create_app
+
+    app = create_app(database_path=tmp_path / "employment_migration.db")
+    with app.app_context():
+        upgrade(revision="c0d1e2f3a465")
+        connection = db.session.connection()
+        branch_id = connection.execute(
+            sa.text("SELECT id FROM branches ORDER BY id LIMIT 1")
+        ).scalar_one()
+        connection.execute(
+            sa.text(
+                "INSERT INTO employees (first_name, last_name, position, "
+                "employment_type, weekly_hours, active, branch_id) "
+                "VALUES ('Meno', 'Priezvisko', 'Operátor', 'custom', 35, 1, :branch)"
+            ),
+            {"branch": branch_id},
+        )
+        connection.execute(
+            sa.text(
+                "INSERT INTO employees (first_name, last_name, position, "
+                "employment_type, weekly_hours, active, branch_id) "
+                "VALUES ('Druhé', 'Meno', 'Operátor', 'custom', 20, 1, :branch)"
+            ),
+            {"branch": branch_id},
+        )
+        connection.execute(
+            sa.text(
+                "INSERT INTO shifts (employee_id, shift_date, start_time, "
+                "end_time, shift_type) "
+                "VALUES (1, '2026-12-29', '06:00', '14:00', 'Ranná')"
+            )
+        )
+        connection.execute(
+            sa.text(
+                "INSERT INTO shift_swaps "
+                "(proposer_employee_id, colleague_employee_id, offered_shift_id, "
+                "wants_swap, offered_text, status) "
+                "VALUES (1, 2, 1, 0, '29.12.2026 06:00–14:00', 'pending_colleague')"
+            )
+        )
+        connection.execute(
+            sa.text(
+                "INSERT INTO shift_templates (name, branch_id) "
+                "VALUES ('Pôvodná šablóna', :branch)"
+            ),
+            {"branch": branch_id},
+        )
+        connection.execute(
+            sa.text(
+                "INSERT INTO shift_template_entries "
+                "(template_id, weekday, employee_id, start_time, end_time, shift_type) "
+                "VALUES (1, 0, 1, '06:00', '14:00', 'Ranná')"
+            )
+        )
+        db.session.commit()
+
+        upgrade()
+        connection = db.session.connection()
+
+        row = connection.execute(
+            sa.text(
+                "SELECT er.relationship_type, er.title, er.weekly_hours, "
+                "er.is_default, s.employment_relationship_id "
+                "FROM employment_relationships er "
+                "JOIN shifts s ON s.employment_relationship_id = er.id "
+                "WHERE s.employee_id = 1"
+            )
+        ).mappings().one()
+        assert row["relationship_type"] == "employment"
+        assert row["title"] == "Operátor"
+        assert row["weekly_hours"] == 35
+        assert row["is_default"] == 1
+        assert row["employment_relationship_id"] is not None
+
+        template_relationship_id = connection.execute(
+            sa.text(
+                "SELECT employment_relationship_id "
+                "FROM shift_template_entries WHERE employee_id = 1"
+            )
+        ).scalar_one()
+        assert template_relationship_id == row["employment_relationship_id"]
+
+        # Prestavba schémy shifts nesmie odpojiť historické žiadosti o výmenu.
+        offered_shift_id = connection.execute(
+            sa.text("SELECT offered_shift_id FROM shift_swaps WHERE id = 1")
+        ).scalar_one()
+        assert offered_shift_id == 1

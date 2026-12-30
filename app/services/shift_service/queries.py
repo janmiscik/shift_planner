@@ -6,9 +6,10 @@ indexy). Tvary sú dva:
     ``get_shifts_by_employee``): ``id``, ``first_name``, ``last_name``,
     ``shift_date``, ``start_time``, ``end_time``, ``shift_type``,
     ``employee_id``, ``department_id``, ``department_name``,
-    ``created_at``,
+    ``created_at``, ``employment_relationship_id``,
   - jedna smena (``get_shift``): ``id``, ``employee_id``, ``shift_date``,
-    ``start_time``, ``end_time``, ``shift_type``, ``department_id``.
+    ``start_time``, ``end_time``, ``shift_type``, ``department_id``,
+    ``employment_relationship_id``.
 """
 
 
@@ -31,6 +32,7 @@ def _shift_columns():
         Shift.department_id,
         Department.name.label("department_name"),
         Shift.created_at,
+        Shift.employment_relationship_id,
     )
 
 
@@ -95,6 +97,7 @@ def get_shift(shift_id):
         Shift.end_time,
         Shift.shift_type,
         Shift.department_id,
+        Shift.employment_relationship_id,
     ).where(Shift.id == shift_id)
 
     return db.session.execute(query).first()

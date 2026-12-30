@@ -160,6 +160,7 @@ def test_shift_rows_have_named_fields_for_both_query_shapes(app):
         "department_id",
         "department_name",
         "created_at",
+        "employment_relationship_id",
     )
 
     for rows in (
@@ -185,6 +186,7 @@ def test_shift_rows_have_named_fields_for_both_query_shapes(app):
         "end_time",
         "shift_type",
         "department_id",
+        "employment_relationship_id",
     )
     assert one.employee_id == employee_id and one.department_id == department_id
 

@@ -5,12 +5,12 @@ uložením smeny (``validate_shift``):
   - začiatok a koniec smeny sa nesmú zhodovať,
   - smena sa nesmie prekrývať s inou smenou toho istého zamestnanca
     (vrátane nočných smien, ktoré prechádzajú cez polnoc),
-  - medzi dvomi po sebe idúcimi smenami musí byť minimálny odpočinok
-    (``MIN_REST_HOURS``, Zákonník práce),
-  - súčet hodín v danom kalendárnom týždni nesmie prekročiť
-    zamestnancov týždenný pracovný fond (``employees.weekly_hours``),
-  - súčet hodín v týždni nesmie prekročiť zákonný strop vrátane
-    nadčasov (``MAX_WEEKLY_HOURS_WITH_OVERTIME``, Zákonník práce),
+  - aktuálne ešte používa starú kontrolu odpočinku a týždenného fondu;
+    táto kontrola zatiaľ nerozlišuje mladistvých ani viac pracovných
+    vzťahov a v ďalšej fáze bude nahradená úplnejším právnym modelom,
+  - zákonný priemer 48 hodín sa nesmie zamieňať s pevným stropom každého
+    kalendárneho týždňa; súčasná kontrola je zatiaľ iba stará aplikačná
+    poistka a nie úplná právna kontrola,
   - zamestnanca je možné priradiť len na oddelenie, ku ktorému má
     aktívnu väzbu (``employee_departments``),
   - zohľadňujú sa schválené absencie.
