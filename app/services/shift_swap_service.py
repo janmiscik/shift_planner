@@ -400,6 +400,7 @@ def approve_swap(swap_id, user_id, decision_note=None, today=None):
                     shift.end_time,
                     department_id=shift.department_id,
                     exclude_shift_id=shift.id,
+                    employment_relationship_id=shift.employment_relationship_id,
                 ):
                     errors.append(
                         f"{_employee_name(owner)} ({shift_text(shift)}): {message}"

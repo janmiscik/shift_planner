@@ -242,6 +242,7 @@ def _run_plan(entries, target_monday, commit):
                     entry.start_time,
                     entry.end_time,
                     department_id=entry.department_id,
+                    employment_relationship_id=employment_relationship_id,
                 )
 
                 if errors:

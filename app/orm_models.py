@@ -69,6 +69,9 @@ class Employee(db.Model):
     last_name = db.Column(db.String, nullable=False)
     position = db.Column(db.String, nullable=False)
     employment_type = db.Column(db.String, nullable=False)
+    # Celkový fond pre multiskill rozdelenie medzi oddelenia. Pri jednom
+    # pracovnom vzťahu sa historicky zhoduje s fondom predvoleného vzťahu;
+    # pri viacerých vzťahoch je samostatný a upravuje sa nezávisle.
     weekly_hours = db.Column(db.Float, nullable=True)
     # Dátum narodenia sa používa výhradne na správne určenie pravidiel
     # pre mladistvých podľa Zákonníka práce. Staršie záznamy môžu byť NULL.

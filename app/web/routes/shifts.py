@@ -22,6 +22,11 @@ from app.services.employee_service import (
     get_employee,
     get_employees,
 )
+from app.services.employment_service import (
+    RELATIONSHIP_TYPE_LABELS,
+    get_default_employment_relationship,
+    get_employee_employment_relationships,
+)
 from app.services.shift_service import (
     add_shift,
     delete_shift,
@@ -131,6 +136,51 @@ def export_shifts_ics():
     )
 
 
+def _employment_relationship_options(employees):
+    """Bezpečne pripraví vzťahy iba pre zamestnancov v dostupnom rozsahu."""
+
+    options = {}
+    for employee in employees:
+        relationships = get_employee_employment_relationships(employee.id)
+        options[str(employee.id)] = [
+            {
+                "id": relationship.id,
+                "type": RELATIONSHIP_TYPE_LABELS.get(
+                    relationship.relationship_type, relationship.relationship_type
+                ),
+                "title": relationship.title,
+                "weekly_hours": relationship.weekly_hours,
+                "valid_from": relationship.valid_from,
+                "valid_to": relationship.valid_to,
+                "is_default": bool(relationship.is_default),
+            }
+            for relationship in relationships
+        ]
+    return options
+
+
+def _set_relationship_choices(form, employee_id, shift_date):
+    choices = [("", "-- Predvolený pracovný vzťah --")]
+    if employee_id:
+        try:
+            relationships = get_employee_employment_relationships(
+                int(employee_id), on_date=shift_date or None
+            )
+        except (TypeError, ValueError):
+            relationships = []
+        choices.extend(
+            (
+                str(relationship.id),
+                f"{relationship.title} — "
+                f"{relationship.weekly_hours:g} h/týž."
+                if relationship.weekly_hours is not None
+                else relationship.title,
+            )
+            for relationship in relationships
+        )
+    form.employment_relationship_id.choices = choices
+
+
 @bp.route("/shifts/add", methods=["GET", "POST"])
 def add_shift_page():
     access = accessible_branch_ids(current_user)
@@ -139,6 +189,15 @@ def add_shift_page():
 
     form = ShiftForm()
     form.employee_id.choices = _active_employee_choices(access)
+    selected_employee_id = (
+        request.form.get("employee_id") if request.method == "POST" else None
+    )
+    selected_shift_date = (
+        request.form.get("shift_date")
+        if request.method == "POST" else request.args.get("date", "")
+    )
+    _set_relationship_choices(form, selected_employee_id, selected_shift_date)
+    relationship_options = _employment_relationship_options(employees)
     form.department_id.choices = [("", "-- Bez oddelenia --")] + [
         (str(dep_id), name)
         for dep_id, name in _active_department_choices(access)
@@ -158,6 +217,7 @@ def add_shift_page():
             employees=employees,
             selected_date=selected_date,
             form=form,
+            employment_relationship_options=relationship_options,
         )
 
     if not form.validate_on_submit():
@@ -166,6 +226,7 @@ def add_shift_page():
             employees=employees,
             selected_date=request.form.get("shift_date", ""),
             form=form,
+            employment_relationship_options=relationship_options,
         )
 
     employee_id = form.employee_id.data
@@ -185,12 +246,18 @@ def add_shift_page():
             employees=employees,
             selected_date=shift_date,
             form=form,
+            employment_relationship_options=relationship_options,
         )
 
     # Súbežná zmena (dvaja manažéri naraz): pravidlá sa overujú a smena
     # sa zapisuje v jednom uzamknutom bloku na zamestnanca, inak by mohli
     # dve súbežné požiadavky obe prejsť kontrolou a obe zapísať
     # kolidujúce smeny - pozri app/services/concurrency.py.
+    selected_relationship_id = (
+        int(form.employment_relationship_id.data)
+        if form.employment_relationship_id.data else None
+    )
+
     with lock_employee_for_write(employee_id):
         errors = validate_shift(
             employee_id,
@@ -198,6 +265,7 @@ def add_shift_page():
             start_time,
             end_time,
             department_id=department_id,
+            employment_relationship_id=selected_relationship_id,
         )
 
         if errors:
@@ -209,6 +277,7 @@ def add_shift_page():
                 employees=employees,
                 selected_date=shift_date,
                 form=form,
+                employment_relationship_options=relationship_options,
             )
 
         add_shift(
@@ -218,6 +287,7 @@ def add_shift_page():
             end_time,
             shift_type,
             department_id=department_id,
+            employment_relationship_id=selected_relationship_id,
         )
 
     _warn_about_availability(employee_id, shift_date, start_time, end_time)
@@ -238,6 +308,16 @@ def edit_shift_page(shift_id):
 
     form = ShiftForm()
     form.employee_id.choices = _active_employee_choices(access)
+    selected_employee_id = (
+        request.form.get("employee_id")
+        if request.method == "POST" else shift.employee_id
+    )
+    selected_shift_date = (
+        request.form.get("shift_date")
+        if request.method == "POST" else shift.shift_date
+    )
+    _set_relationship_choices(form, selected_employee_id, selected_shift_date)
+    relationship_options = _employment_relationship_options(employees)
     form.department_id.choices = [("", "-- Bez oddelenia --")] + [
         (str(dep_id), name)
         for dep_id, name in _active_department_choices(access)
@@ -249,6 +329,7 @@ def edit_shift_page(shift_id):
             shift=shift,
             employees=employees,
             form=form,
+            employment_relationship_options=relationship_options,
         )
 
     if not form.validate_on_submit():
@@ -257,6 +338,7 @@ def edit_shift_page(shift_id):
             shift=shift,
             employees=employees,
             form=form,
+            employment_relationship_options=relationship_options,
         )
 
     employee_id = form.employee_id.data
@@ -265,6 +347,18 @@ def edit_shift_page(shift_id):
     end_time = form.end_time.data.strftime("%H:%M")
     shift_type = form.shift_type.data
     department_id = form.department_id.data or None
+
+    # Prázdna voľba znamená predvolený vzťah, aj keď sa mení už
+    # existujúca smena (inak by služba zachovala pôvodný vzťah).
+    selected_relationship_id = (
+        int(form.employment_relationship_id.data)
+        if form.employment_relationship_id.data else None
+    )
+    if selected_relationship_id is None:
+        default_relationship = get_default_employment_relationship(employee_id)
+        selected_relationship_id = (
+            default_relationship.id if default_relationship is not None else None
+        )
 
     # Pozri poznámku o súbežnosti v add_shift_page vyššie.
     with lock_employee_for_write(employee_id):
@@ -275,6 +369,7 @@ def edit_shift_page(shift_id):
             end_time,
             department_id=department_id,
             exclude_shift_id=shift_id,
+            employment_relationship_id=selected_relationship_id,
         )
 
         if errors:
@@ -286,6 +381,7 @@ def edit_shift_page(shift_id):
                 shift=shift,
                 employees=employees,
                 form=form,
+                employment_relationship_options=relationship_options,
             )
 
         update_shift(
@@ -296,6 +392,7 @@ def edit_shift_page(shift_id):
             end_time,
             shift_type,
             department_id=department_id,
+            employment_relationship_id=selected_relationship_id,
         )
 
     _warn_about_availability(employee_id, shift_date, start_time, end_time)

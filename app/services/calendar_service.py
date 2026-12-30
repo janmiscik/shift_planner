@@ -107,11 +107,11 @@ def shifts_to_fullcalendar_events(shifts, draft_ids=None, unavailable_ids=None):
             ).isoformat()
 
         monday, _ = week_bounds(shift_date)
-        cache_key = (employee_id, monday)
+        cache_key = (employee_id, employment_relationship_id, monday)
 
         if cache_key not in hours_status_cache:
             hours_status_cache[cache_key] = get_employee_weekly_hours_status(
-                employee_id, shift_date
+                employee_id, shift_date, employment_relationship_id
             )
 
         hours_status = hours_status_cache[cache_key]

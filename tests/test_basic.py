@@ -1493,10 +1493,11 @@ def test_exactly_minimum_rest_is_allowed(client):
     assert len(get_shifts()) == 2
 
 
-def test_statutory_48h_weekly_cap_overrides_higher_personal_fund(client):
+def test_weekly_hours_safety_guard_overrides_higher_personal_fund(client):
     from app.services.employee_service import get_employees
 
-    # Osobný fond 60h je vyšší ako zákonný strop - zákon má prednosť.
+    # Technická kontrolná hranica je samostatná od zmluvného fondu;
+    # nejde o všeobecné právne posúdenie priemerovania pracovného času.
     post(
         client,
         "/employees/add",
@@ -1548,7 +1549,7 @@ def test_statutory_48h_weekly_cap_overrides_higher_personal_fund(client):
     )
 
     assert len(get_shifts()) == 4
-    assert "zákonný strop" in response.get_data(as_text=True)
+    assert "týždenný kontrolný limit" in response.get_data(as_text=True)
 
 
 # ---------------------------------------------------------------------

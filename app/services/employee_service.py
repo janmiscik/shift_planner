@@ -109,17 +109,24 @@ def update_employee(
     employee.position = position
     employee.weekly_hours = weekly_hours
 
-    # Starý formulár zamestnanca zatiaľ upravuje jeho pôvodný/predvolený
-    # pracovný pomer. Ďalšie zmluvy a dohody sa spravujú samostatne.
-    default_relationship = db.session.execute(
+    # Pri jednom pracovnom vzťahu zachováme pôvodné správanie formulára
+    # zamestnanca. Keď má osoba viac vzťahov, Employee.weekly_hours je
+    # samostatný celkový fond pre multiskill rozdelenie medzi oddelenia;
+    # jednotlivé zmluvné fondy sa upravujú výhradne v správe vzťahov.
+    relationships = db.session.execute(
         select(EmploymentRelationship).where(
-            EmploymentRelationship.employee_id == employee_id,
-            EmploymentRelationship.is_default == 1,
+            EmploymentRelationship.employee_id == employee_id
         )
-    ).scalars().first()
-    if default_relationship is not None:
-        default_relationship.title = position
-        default_relationship.weekly_hours = weekly_hours
+    ).scalars().all()
+    if len(relationships) <= 1:
+        default_relationship = next(
+            (relationship for relationship in relationships
+             if relationship.is_default == 1),
+            None,
+        )
+        if default_relationship is not None:
+            default_relationship.title = position
+            default_relationship.weekly_hours = weekly_hours
 
     db.session.commit()
 

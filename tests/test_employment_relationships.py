@@ -363,3 +363,180 @@ def test_migration_backfills_existing_shifts_and_templates(tmp_path):
             sa.text("SELECT offered_shift_id FROM shift_swaps WHERE id = 1")
         ).scalar_one()
         assert offered_shift_id == 1
+
+
+def test_weekly_shift_limit_is_checked_per_employment_relationship(tmp_path):
+    from app.services.branch_service import get_default_branch_id
+    from app.services.employee_service import add_employee
+    from app.services.employment_service import add_employment_relationship
+    from app.services.shift_service import add_shift, validate_shift
+
+    app = _world(tmp_path)
+    with app.app_context():
+        employee_id = add_employee(
+            "Mária", "Dva úväzky", "Predavačka", 20,
+            branch_id=get_default_branch_id(),
+        )
+        second_id = add_employment_relationship(
+            employee_id, "employment", "Skladníčka", weekly_hours=15
+        )
+
+        # Prvý pracovný vzťah má vyčerpaných 20 hodín.
+        add_shift(employee_id, "2027-01-04", "06:00", "14:00", "Ranná")
+        add_shift(employee_id, "2027-01-05", "06:00", "14:00", "Ranná")
+        add_shift(employee_id, "2027-01-06", "06:00", "10:00", "Ranná")
+
+        # Druhý pracovný vzťah má vlastný fond 15 hodín; prvý vzťah
+        # nesmie jeho čerpanie považovať za prekročenie fondu 20 hodín.
+        errors = validate_shift(
+            employee_id,
+            "2027-01-07",
+            "06:00",
+            "14:00",
+            employment_relationship_id=second_id,
+        )
+        assert errors == []
+
+
+def test_weekly_shift_limit_rejects_overrun_of_selected_relationship(tmp_path):
+    from app.services.branch_service import get_default_branch_id
+    from app.services.employee_service import add_employee
+    from app.services.employment_service import add_employment_relationship
+    from app.services.shift_service import add_shift, validate_shift
+
+    app = _world(tmp_path)
+    with app.app_context():
+        employee_id = add_employee(
+            "Peter", "Dva úväzky", "Predavač", 20,
+            branch_id=get_default_branch_id(),
+        )
+        second_id = add_employment_relationship(
+            employee_id, "employment", "Skladník", weekly_hours=15
+        )
+
+        add_shift(employee_id, "2027-01-04", "06:00", "14:00", "Ranná")
+        add_shift(employee_id, "2027-01-05", "06:00", "14:00", "Ranná")
+        add_shift(employee_id, "2027-01-06", "06:00", "10:00", "Ranná")
+        add_shift(
+            employee_id, "2027-01-07", "06:00", "14:00", "Ranná",
+            employment_relationship_id=second_id,
+        )
+        add_shift(
+            employee_id, "2027-01-08", "06:00", "13:00", "Ranná",
+            employment_relationship_id=second_id,
+        )
+
+        errors = validate_shift(
+            employee_id,
+            "2027-01-09",
+            "06:00",
+            "07:00",
+            employment_relationship_id=second_id,
+        )
+        assert any("vybraného pracovného vzťahu" in error for error in errors)
+
+
+def test_weekly_hours_status_is_scoped_to_relationship(tmp_path):
+    from app.services.branch_service import get_default_branch_id
+    from app.services.employee_service import add_employee
+    from app.services.employment_service import add_employment_relationship
+    from app.services.shift_service import add_shift, get_employee_weekly_hours_status
+
+    app = _world(tmp_path)
+    with app.app_context():
+        employee_id = add_employee(
+            "Eva", "Fond", "Predavačka", 20,
+            branch_id=get_default_branch_id(),
+        )
+        second_id = add_employment_relationship(
+            employee_id, "employment", "Skladníčka", weekly_hours=15
+        )
+        add_shift(employee_id, "2027-01-04", "06:00", "14:00", "Ranná")
+        add_shift(
+            employee_id, "2027-01-05", "06:00", "14:00", "Ranná",
+            employment_relationship_id=second_id,
+        )
+
+        primary_status = get_employee_weekly_hours_status(
+            employee_id, "2027-01-05"
+        )
+        second_status = get_employee_weekly_hours_status(
+            employee_id, "2027-01-05", second_id
+        )
+
+        assert primary_status["used"] == 8.0
+        assert primary_status["limit"] == 20.0
+        assert second_status["used"] == 8.0
+        assert second_status["limit"] == 15.0
+
+
+def test_employee_multiskill_fund_is_independent_after_second_relationship(tmp_path):
+    from sqlalchemy import select
+
+    from app.extensions import db
+    from app.orm_models import Employee, EmploymentRelationship
+    from app.services.branch_service import get_default_branch_id
+    from app.services.employee_service import add_employee, update_employee
+    from app.services.employment_service import add_employment_relationship
+
+    app = _world(tmp_path)
+    with app.app_context():
+        employee_id = add_employee(
+            "Jana", "Multiskill", "Predavačka", 20,
+            branch_id=get_default_branch_id(),
+        )
+        second_id = add_employment_relationship(
+            employee_id, "employment", "Skladníčka", weekly_hours=15
+        )
+        default = db.session.execute(
+            select(EmploymentRelationship).where(
+                EmploymentRelationship.employee_id == employee_id,
+                EmploymentRelationship.is_default == 1,
+            )
+        ).scalars().one()
+
+        update_employee(
+            employee_id, "Jana", "Multiskill", "Vedúca", 35
+        )
+
+        db.session.refresh(default)
+        employee = db.session.get(Employee, employee_id)
+        second = db.session.get(EmploymentRelationship, second_id)
+        assert employee.weekly_hours == 35
+        assert default.weekly_hours == 20
+        assert default.title == "Predavačka"
+        assert second.weekly_hours == 15
+
+        from app.services.employee_department_service import (
+            can_add_employee_department,
+        )
+
+        assert can_add_employee_department(employee_id, 30) is True
+        assert can_add_employee_department(employee_id, 36) is False
+
+
+def test_single_relationship_keeps_legacy_employee_weekly_hours_limit(tmp_path):
+    from app.extensions import db
+    from app.orm_models import Employee
+    from app.services.branch_service import get_default_branch_id
+    from app.services.employee_service import add_employee
+    from app.services.shift_service import add_shift, validate_shift
+
+    app = _world(tmp_path)
+    with app.app_context():
+        employee_id = add_employee(
+            "Cyril", "Kompatibilita", "Operátor", 40,
+            branch_id=get_default_branch_id(),
+        )
+        # Staršie administračné/importné operácie môžu zmeniť fond osoby
+        # priamo; pri jedinom vzťahu sa táto hodnota musí rešpektovať.
+        db.session.get(Employee, employee_id).weekly_hours = 16
+        db.session.commit()
+
+        add_shift(employee_id, "2027-02-01", "06:00", "14:00", "Ranná")
+        add_shift(employee_id, "2027-02-02", "06:00", "14:00", "Ranná")
+
+        errors = validate_shift(
+            employee_id, "2027-02-03", "06:00", "07:00",
+        )
+        assert any("týždenný pracovný fond" in error for error in errors)

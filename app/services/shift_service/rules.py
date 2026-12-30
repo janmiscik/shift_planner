@@ -20,8 +20,9 @@ from app.services.shift_service.timing import (
 # nastaviteľné cez premennú prostredia, predvolene 12.
 MIN_REST_HOURS = float(os.environ.get("MIN_REST_HOURS", 12))
 
-# Zákonný strop týždenného pracovného času vrátane nadčasov
-# (Zákonník práce § 97 - priemerne 48 h týždenne).
+# Historická technická poistka, nie úplný právny model priemerovania
+# pracovného času. Hodnota je konfigurovateľná; nejde o pevný zákonný
+# limit každého kalendárneho týždňa.
 MAX_WEEKLY_HOURS_WITH_OVERTIME = float(
     os.environ.get("MAX_WEEKLY_HOURS_WITH_OVERTIME", 48)
 )
@@ -179,28 +180,99 @@ def get_scheduled_hours_in_week_for_department(
     return sum(shift_duration_hours(row[0], row[1]) for row in rows)
 
 
-def get_employee_weekly_hours_status(employee_id, shift_date):
-    """Vráti stav týždenného fondu hodín zamestnanca pre týždeň,
-    v ktorom leží ``shift_date``.
+def get_scheduled_hours_in_week_for_relationship(
+    employee_id,
+    employment_relationship_id,
+    shift_date,
+    exclude_shift_id=None,
+):
+    """Súčet hodín v týždni pre jeden konkrétny pracovný vzťah."""
 
-    Vráti ``None``, ak zamestnanec nemá nastavený týždenný fond
-    hodín (``employees.weekly_hours`` je prázdne). Inak vráti
-    slovník s hodinami odpracovanými/naplánovanými v danom týždni,
-    fondom a stavom:
-      - "ok"   - do 80 % fondu,
-      - "near" - 80 - 100 % fondu (blíži sa k limitu),
-      - "over" - nad 100 % fondu (limit je prekročený).
+    monday, sunday = week_bounds(shift_date)
+
+    query = select(Shift.start_time, Shift.end_time).where(
+        Shift.employee_id == employee_id,
+        Shift.shift_date.between(monday, sunday),
+    )
+
+    if employment_relationship_id is None:
+        query = query.where(Shift.employment_relationship_id.is_(None))
+    else:
+        query = query.where(
+            Shift.employment_relationship_id == int(employment_relationship_id)
+        )
+
+    if exclude_shift_id is not None:
+        query = query.where(Shift.id != exclude_shift_id)
+
+    rows = db.session.execute(query).all()
+    return sum(shift_duration_hours(row[0], row[1]) for row in rows)
+
+
+def _effective_relationship_weekly_limit(employee_id, employee, relationship):
+    """Vráti správny fond pri zachovaní kompatibility starších záznamov.
+
+    Pri jedinom pracovnom vzťahu zostáva Employee.weekly_hours
+    autoritatívnym poľom pre staršie administračné operácie. Pri viacerých
+    vzťahoch sa používa výhradne fond konkrétneho vybraného vzťahu; fond
+    zamestnanca zostáva samostatný pre rozdelenie multiskillu.
+    """
+
+    from app.services.employment_service import (
+        get_employee_employment_relationships,
+    )
+
+    relationships = get_employee_employment_relationships(employee_id)
+    if len(relationships) <= 1:
+        if employee.weekly_hours is not None:
+            return employee.weekly_hours
+        return relationship.weekly_hours if relationship is not None else None
+
+    if relationship is not None:
+        return relationship.weekly_hours
+    return employee.weekly_hours
+
+
+def get_employee_weekly_hours_status(
+    employee_id, shift_date, employment_relationship_id=None
+):
+    """Vráti stav fondu pre konkrétny pracovný vzťah v danom týždni.
+
+    Ak osoba ešte nemá pracovný vzťah (starý/importovaný záznam),
+    zachová sa pôvodná kontrola fondu zamestnanca.
     """
 
     from app.services.employee_service import get_employee
+    from app.services.employment_service import (
+        get_employment_relationship,
+        resolve_employment_relationship_id,
+    )
 
     employee = get_employee(employee_id)
-
-    if employee is None or employee.weekly_hours is None:
+    if employee is None:
         return None
 
-    limit = float(employee.weekly_hours)
-    used = get_scheduled_hours_in_week(employee_id, shift_date)
+    try:
+        relationship_id = resolve_employment_relationship_id(
+            employee_id, employment_relationship_id, on_date=shift_date
+        )
+    except ValueError:
+        return None
+
+    relationship = (
+        get_employment_relationship(relationship_id)
+        if relationship_id is not None else None
+    )
+    limit_value = _effective_relationship_weekly_limit(
+        employee_id, employee, relationship
+    )
+    if limit_value is None:
+        return None
+
+    limit = float(limit_value)
+    used = get_scheduled_hours_in_week_for_relationship(
+        employee_id, relationship_id, shift_date
+    )
     percent = (used / limit * 100) if limit else 0
 
     if percent > 100:
@@ -225,6 +297,7 @@ def validate_shift(
     end_time,
     department_id=None,
     exclude_shift_id=None,
+    employment_relationship_id=None,
 ):
     """Overí biznis pravidlá pre smenu a vráti zoznam chybových hlášok.
 
@@ -301,27 +374,66 @@ def validate_shift(
     employee = get_employee(employee_id)
 
     new_duration = shift_duration_hours(start_time, end_time)
-    already_scheduled = get_scheduled_hours_in_week(
+    already_scheduled_total = get_scheduled_hours_in_week(
         employee_id,
         shift_date,
         exclude_shift_id=exclude_shift_id,
     )
 
-    if employee is not None and employee.weekly_hours is not None:
-        weekly_limit = float(employee.weekly_hours)
+    # Fond sa kontroluje samostatne pre vybraný pracovný vzťah.
+    # Kolízie a odpočinok vyššie zostávajú na úrovni osoby, pretože
+    # človek nemôže pracovať súčasne v dvoch pracovných vzťahoch.
+    from app.services.employment_service import (
+        get_employment_relationship,
+        resolve_employment_relationship_id,
+    )
 
-        if already_scheduled + new_duration > weekly_limit:
+    try:
+        resolved_relationship_id = resolve_employment_relationship_id(
+            employee_id, employment_relationship_id, on_date=shift_date
+        )
+    except ValueError as error:
+        errors.append(str(error))
+        resolved_relationship_id = None
+        relationship_valid = False
+    else:
+        relationship_valid = True
+
+    relationship = (
+        get_employment_relationship(resolved_relationship_id)
+        if resolved_relationship_id is not None else None
+    )
+    relationship_limit = (
+        _effective_relationship_weekly_limit(
+            employee_id, employee, relationship
+        )
+        if employee is not None else None
+    )
+    already_scheduled_for_relationship = (
+        get_scheduled_hours_in_week_for_relationship(
+            employee_id,
+            resolved_relationship_id,
+            shift_date,
+            exclude_shift_id=exclude_shift_id,
+        )
+    )
+
+    if relationship_valid and relationship_limit is not None:
+        weekly_limit = float(relationship_limit)
+        if already_scheduled_for_relationship + new_duration > weekly_limit:
             errors.append(
-                "Smena prekračuje týždenný pracovný fond zamestnanca "
-                f"({already_scheduled + new_duration:.1f} h "
+                "Smena prekračuje týždenný pracovný fond vybraného "
+                "pracovného vzťahu "
+                f"({already_scheduled_for_relationship + new_duration:.1f} h "
                 f"z {weekly_limit:.1f} h)."
             )
 
-    if already_scheduled + new_duration > MAX_WEEKLY_HOURS_WITH_OVERTIME:
+    if already_scheduled_total + new_duration > MAX_WEEKLY_HOURS_WITH_OVERTIME:
         errors.append(
-            "Smena prekračuje zákonný strop týždenného pracovného "
-            "času vrátane nadčasov podľa Zákonníka práce "
-            f"({already_scheduled + new_duration:.1f} h "
+            "Smena prekračuje nastavený týždenný kontrolný limit "
+            "pracovného času vrátane nadčasov (technická poistka, nie "
+            "samostatné právne posúdenie priemerovania) "
+            f"({already_scheduled_total + new_duration:.1f} h "
             f"z max. {MAX_WEEKLY_HOURS_WITH_OVERTIME:.0f} h)."
         )
 

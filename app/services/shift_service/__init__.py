@@ -5,12 +5,12 @@ uložením smeny (``validate_shift``):
   - začiatok a koniec smeny sa nesmú zhodovať,
   - smena sa nesmie prekrývať s inou smenou toho istého zamestnanca
     (vrátane nočných smien, ktoré prechádzajú cez polnoc),
-  - aktuálne ešte používa starú kontrolu odpočinku a týždenného fondu;
-    táto kontrola zatiaľ nerozlišuje mladistvých ani viac pracovných
-    vzťahov a v ďalšej fáze bude nahradená úplnejším právnym modelom,
-  - zákonný priemer 48 hodín sa nesmie zamieňať s pevným stropom každého
-    kalendárneho týždňa; súčasná kontrola je zatiaľ iba stará aplikačná
-    poistka a nie úplná právna kontrola,
+  - kontroluje týždenný fond samostatne pre vybraný pracovný vzťah;
+    odpočinok a kolízie zostávajú kontrolované na úrovni osoby.
+    Pravidlá pre mladistvých a úplný právny model priemerovania času
+    zostávajú samostatnou úlohou,
+  - historická konfigurovateľná 48-hodinová poistka nie je úplným
+    právnym modelom priemerovania pracovného času,
   - zamestnanca je možné priradiť len na oddelenie, ku ktorému má
     aktívnu väzbu (``employee_departments``),
   - zohľadňujú sa schválené absencie.
@@ -55,6 +55,7 @@ from app.services.shift_service.rules import (
     get_employee_weekly_hours_status,
     get_scheduled_hours_in_week,
     get_scheduled_hours_in_week_for_department,
+    get_scheduled_hours_in_week_for_relationship,
     has_shift_collision,
     validate_shift,
 )
@@ -76,6 +77,7 @@ __all__ = [
     "get_employee_weekly_hours_status",
     "get_scheduled_hours_in_week",
     "get_scheduled_hours_in_week_for_department",
+    "get_scheduled_hours_in_week_for_relationship",
     "get_shift",
     "get_shifts",
     "get_shifts_by_employee",

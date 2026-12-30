@@ -113,7 +113,11 @@
         <div class="form-group">
 
             <label for="weekly_hours">
-                Týždenný pracovný fond
+                {% if employment_relationships|length > 1 %}
+                    Celkový fond hodín pre multiskill
+                {% else %}
+                    Týždenný pracovný fond
+                {% endif %}
             </label>
 
             <input
@@ -128,7 +132,11 @@
             >
 
             <small>
-                Zadaj počet pracovných hodín za týždeň.
+                {% if employment_relationships|length > 1 %}
+                    Fond na rozdelenie medzi oddelenia. Fondy jednotlivých pracovných vzťahov uprav samostatne v ich nastaveniach.
+                {% else %}
+                    Zadaj počet pracovných hodín za týždeň.
+                {% endif %}
             </small>
 
             {% for error in form.weekly_hours.errors %}
@@ -352,7 +360,11 @@
     <div class="card">
 
         <div class="stat-title">
-            Týždenný pracovný fond
+            {% if employment_relationships|length > 1 %}
+                Celkový fond pre multiskill
+            {% else %}
+                Týždenný pracovný fond
+            {% endif %}
         </div>
 
         <div class="stat-number">
@@ -360,7 +372,11 @@
         </div>
 
         <p>
-            Celkový pracovný fond zamestnanca za týždeň.
+            {% if employment_relationships|length > 1 %}
+                Samostatný fond na rozdelenie hodín medzi oddelenia; nie je to súčet ani náhrada jednotlivých pracovných vzťahov.
+            {% else %}
+                Celkový pracovný fond zamestnanca za týždeň.
+            {% endif %}
         </p>
 
     </div>

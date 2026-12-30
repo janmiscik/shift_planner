@@ -309,6 +309,7 @@ def api_move_shift(shift_id):
             new_end,
             department_id=shift.department_id,
             exclude_shift_id=shift_id,
+            employment_relationship_id=shift.employment_relationship_id,
         )
 
         if errors:

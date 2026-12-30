@@ -97,8 +97,6 @@ class DepartmentForm(FlaskForm):
     )
 
 
-
-
 class EmploymentRelationshipForm(FlaskForm):
     relationship_type = SelectField(
         "Typ pracovného vzťahu",
@@ -167,6 +165,11 @@ class ShiftForm(FlaskForm):
         "Oddelenie",
         validators=[Optional()],
         choices=[],
+    )
+    employment_relationship_id = SelectField(
+        "Pracovný vzťah",
+        validators=[Optional()],
+        choices=[("", "-- Predvolený pracovný vzťah --")],
     )
     shift_date = DateField(
         "Dátum",

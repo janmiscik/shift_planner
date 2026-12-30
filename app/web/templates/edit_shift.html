@@ -35,7 +35,6 @@
             <select
                 id="employee_id"
                 name="employee_id"
-                data-load-departments
                 required
             >
 
@@ -89,6 +88,30 @@
             </small>
 
             {% for error in form.department_id.errors %}
+                <span class="field-error">{{ error }}</span>
+            {% endfor %}
+
+        </div>
+
+
+        <div class="form-group">
+
+            <label for="employment_relationship_id">
+                Pracovný vzťah
+            </label>
+
+            <select id="employment_relationship_id" name="employment_relationship_id">
+                {% for value, label in form.employment_relationship_id.choices %}
+                    <option value="{{ value }}"
+                        {% if form.employment_relationship_id.data|string == value|string %}selected{% endif %}>
+                        {{ label }}
+                    </option>
+                {% endfor %}
+            </select>
+            <small>
+                Vyber zmluvu alebo dohodu, ku ktorej smena patrí. Oddelenie a multiskill sú samostatné.
+            </small>
+            {% for error in form.employment_relationship_id.errors %}
                 <span class="field-error">{{ error }}</span>
             {% endfor %}
 
@@ -229,7 +252,56 @@
 </div>
 
 <script nonce="{{ csp_nonce() }}">
+const employmentRelationshipOptions = {{ employment_relationship_options|tojson }};
+
+function loadEmploymentRelationships(employeeId, selectedRelationshipId) {
+    const select = document.getElementById("employment_relationship_id");
+    const shiftDate = document.getElementById("shift_date").value;
+    const relationships = employmentRelationshipOptions[String(employeeId)] || [];
+    select.innerHTML = "";
+
+    const defaultOption = document.createElement("option");
+    defaultOption.value = "";
+    defaultOption.textContent = "-- Predvolený pracovný vzťah --";
+    select.appendChild(defaultOption);
+
+    relationships.forEach((relationship) => {
+        if (shiftDate && relationship.valid_from && shiftDate < relationship.valid_from) return;
+        if (shiftDate && relationship.valid_to && shiftDate > relationship.valid_to) return;
+
+        const option = document.createElement("option");
+        option.value = relationship.id;
+        const hours = relationship.weekly_hours === null
+            ? "bez týždenného fondu"
+            : `${relationship.weekly_hours} h/týž.`;
+        option.textContent = `${relationship.title} (${relationship.type}, ${hours})`;
+        if (String(relationship.id) === String(selectedRelationshipId)) {
+            option.selected = true;
+        }
+        select.appendChild(option);
+    });
+
+    const selectedOptionExists = Array.from(select.options).some(
+        (option) => option.value && String(option.value) === String(selectedRelationshipId)
+    );
+    if (selectedRelationshipId && selectedOptionExists) {
+        select.value = String(selectedRelationshipId);
+    } else {
+        const defaultRelationship = relationships.find((item) =>
+            item.is_default &&
+            (!shiftDate || !item.valid_from || shiftDate >= item.valid_from) &&
+            (!shiftDate || !item.valid_to || shiftDate <= item.valid_to)
+        );
+        if (defaultRelationship) {
+            select.value = String(defaultRelationship.id);
+        }
+    }
+}
+
+let departmentLoadSequence = 0;
+
 async function loadDepartments(employeeId, selectedDepartmentId) {
+    const requestSequence = ++departmentLoadSequence;
     const select = document.getElementById("department_id");
     select.innerHTML = "";
 
@@ -247,8 +319,23 @@ async function loadDepartments(employeeId, selectedDepartmentId) {
     select.appendChild(noneOption);
 
     try {
-        const response = await fetch(`/api/employees/${employeeId}/departments`);
+        const response = await fetch(`/api/employees/${employeeId}/departments`, {
+            headers: { "Accept": "application/json" },
+            credentials: "same-origin"
+        });
+        if (!response.ok) {
+            throw new Error(`Načítanie oddelení zlyhalo (${response.status}).`);
+        }
         const departments = await response.json();
+        if (requestSequence !== departmentLoadSequence) return;
+
+        if (!Array.isArray(departments) || departments.length === 0) {
+            const emptyOption = document.createElement("option");
+            emptyOption.value = "";
+            emptyOption.textContent = "-- Zamestnanec nemá priradené oddelenie --";
+            select.appendChild(emptyOption);
+            return;
+        }
 
         departments.forEach((department) => {
             const option = document.createElement("option");
@@ -262,6 +349,11 @@ async function loadDepartments(employeeId, selectedDepartmentId) {
             select.appendChild(option);
         });
     } catch (error) {
+        if (requestSequence !== departmentLoadSequence) return;
+        const errorOption = document.createElement("option");
+        errorOption.value = "";
+        errorOption.textContent = "-- Oddelenia sa nepodarilo načítať --";
+        select.appendChild(errorOption);
         console.error("Nepodarilo sa načítať oddelenia zamestnanca.", error);
     }
 }
@@ -269,6 +361,14 @@ async function loadDepartments(employeeId, selectedDepartmentId) {
 document.addEventListener("DOMContentLoaded", () => {
     const employeeSelect = document.getElementById("employee_id");
     loadDepartments(employeeSelect.value, "{{ form.department_id.data or shift.department_id or '' }}");
+    loadEmploymentRelationships(employeeSelect.value, "{{ form.employment_relationship_id.data or shift.employment_relationship_id or '' }}");
+    employeeSelect.addEventListener("change", () => {
+        loadDepartments(employeeSelect.value, "");
+        loadEmploymentRelationships(employeeSelect.value, "");
+    });
+    document.getElementById("shift_date").addEventListener("change", () => {
+        loadEmploymentRelationships(employeeSelect.value, document.getElementById("employment_relationship_id").value);
+    });
 });
 </script>
 
