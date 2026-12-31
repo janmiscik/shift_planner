@@ -229,7 +229,13 @@ otvorí sa v Exceli).
 Pravidlá výpočtu:
 - smena patrí do mesiaca podľa dátumu **začiatku** (nočná smena z
   posledného dňa mesiaca sa počíta celá do tohto mesiaca),
-- hodiny sú dĺžka smeny **bez odpočítania prestávok**,
+- odpracované hodiny odpočítavajú evidovanú neplatenú prestávku; pri
+  smene dlhšej ako 6 hodín je predvolená prestávka 30 minút, pri
+  mladistvom nad 4,5 hodiny 30 minút,
+- začiatok prestávky možno zadať; ak chýba, systém ju pre rozdelenie
+  nočných/sobotných/nedeľných/sviatočných hodín umiestni do stredu smeny,
+- výpočty používajú časové pásmo Europe/Bratislava a skutočný uplynutý
+  čas, takže zohľadňujú prechod na letný a zimný čas,
 - sobotné/nedeľné/sviatočné hodiny sa určujú podľa skutočných
   kalendárnych dní, cez ktoré smena prechádza (nočná z piatka na sobotu
   má sobotné hodiny po polnoci); sobota/nedeľa a sviatok sa môžu
@@ -478,25 +484,49 @@ flask db migrate -m "popis zmeny"
 python manage.py migrate
 ```
 
-## Zákonník práce - odpočinok a strop hodín
+## Zákonník práce - pracovný čas a odpočinok
 
-Pri ukladaní smeny sa navyše kontroluje:
+Pri zamestnancovi možno evidovať **dátum narodenia** v jeho profile.
+Ak je dátum zadaný, plánovanie uplatní tieto osobitné kontroly pre
+mladistvých: najviac 8 hodín práce v ľubovoľnom 24-hodinovom období,
+14-hodinový denný odpočinok, predvolenú 30-minútovú prestávku pri zmene
+dlhšej ako 4,5 hodiny, blokovanie nočnej práce a týždenný limit 30/37,5
+hodiny. Pri veku presne 16 rokov sa konzervatívne použije 30-hodinový
+limit. Týždenný limit sa kontroluje len podľa smien evidovaných v tejto
+aplikácii; práca u iných zamestnávateľov nie je známa. Ak dátum narodenia
+nie je vyplnený, pravidlá pre mladistvých sa nedajú uplatniť.
 
-- **minimálny odpočinok medzi dvomi po sebe idúcimi smenami** -
-  predvolene 12 hodín (Zákonník práce § 92). Dá sa zmeniť cez
-  premennú prostredia `MIN_REST_HOURS` (napr. na 11, ak to vyhovuje
-  vašej prevádzke/dohode),
-- **zákonný strop týždenného pracovného času vrátane nadčasov** -
-  predvolene 48 hodín (Zákonník práce § 97), nastaviteľné cez
-  `MAX_WEEKLY_HOURS_WITH_OVERTIME`. Tento strop platí VŽDY, aj keď
-  má zamestnanec v profile nastavený vyšší osobný fond hodín.
+Aplikácia zatiaľ neeviduje ukončenie povinnej školskej dochádzky ani
+povolenie na ľahké práce; samotný dátum narodenia preto nie je úplným
+posúdením oprávnenia mladistvého pracovať. Výnimka pre najviac jednu
+hodinu nočnej práce na odbornú prípravu nie je modelovaná.
 
-Obe hodnoty nastavíš v súbore `.env`:
+Pre všetkých zamestnancov sa kontroluje denný odpočinok, predvolene
+12 hodín (`MIN_REST_HOURS`). Pre mladistvých sa uplatňuje najmenej
+14 hodín. Výnimky a náhradný odpočinok podľa zákona nie sú zatiaľ
+konfigurovateľným režimom aplikácie.
+
+Predvolená technická poistka dĺžky jednej smeny je 12 hodín
+(`MAX_SHIFT_HOURS`). Možno ju znížiť podľa interného pracovného režimu.
+Nie je to tvrdenie, že 12 hodín je univerzálny zákonný limit pre každý
+spôsob rozvrhnutia pracovného času.
+
+`MAX_WEEKLY_HOURS_WITH_OVERTIME` (predvolene 48) je historická technická
+kontrolná poistka, nie samostatný právny výpočet priemerovania podľa
+Zákonníka práce. Zákon pozná osobitné vyrovnávacie obdobia a režimy;
+appka zatiaľ nevykonáva úplné právne posúdenie týchto období.
+
+Nastavenia:
 
 ```
 MIN_REST_HOURS=12
+MAX_SHIFT_HOURS=12
 MAX_WEEKLY_HOURS_WITH_OVERTIME=48
 ```
+
+Týždenný nepretržitý odpočinok podľa § 93 ešte nie je automaticky
+kontrolovaný. Prehľad hodín je podklad pre mzdy, nie náhrada mzdového
+systému ani právneho posúdenia konkrétneho pracovného režimu.
 
 ## Export smien konkrétneho zamestnanca (.ics)
 

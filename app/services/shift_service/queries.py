@@ -1,22 +1,17 @@
 """Čítanie smien z databázy (zoznamy, filtre, jednotlivé smeny).
 
 Riadky sú SQLAlchemy ``Row`` s pomenovanými poľami (používaj názvy, nie
-indexy). Tvary sú dva:
-  - zoznamy (``get_shifts``, ``get_shifts_in_range``,
-    ``get_shifts_by_employee``): ``id``, ``first_name``, ``last_name``,
-    ``shift_date``, ``start_time``, ``end_time``, ``shift_type``,
-    ``employee_id``, ``department_id``, ``department_name``,
-    ``created_at``, ``employment_relationship_id``,
-  - jedna smena (``get_shift``): ``id``, ``employee_id``, ``shift_date``,
-    ``start_time``, ``end_time``, ``shift_type``, ``department_id``,
-    ``employment_relationship_id``.
+indexy). Zoznamy obsahujú údaje smeny, zamestnanca, oddelenia, pracovného
+vzťahu a evidovanej prestávky. ``get_shift`` vracia rovnaké údaje pre
+jednu smenu v menšom tvare.
 """
+from datetime import date, datetime
 
-
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.extensions import db
 from app.orm_models import Department, Employee, Shift
+from app.services.shift_service.timing import LOCAL_TIMEZONE
 
 
 def _shift_columns():
@@ -33,6 +28,8 @@ def _shift_columns():
         Department.name.label("department_name"),
         Shift.created_at,
         Shift.employment_relationship_id,
+        Shift.break_minutes,
+        Shift.break_start_time,
     )
 
 
@@ -98,6 +95,8 @@ def get_shift(shift_id):
         Shift.shift_type,
         Shift.department_id,
         Shift.employment_relationship_id,
+        Shift.break_minutes,
+        Shift.break_start_time,
     ).where(Shift.id == shift_id)
 
     return db.session.execute(query).first()
@@ -157,3 +156,34 @@ def filter_shifts_by_department(shifts, department_id):
             filtered.append(shift)
 
     return filtered
+
+
+def get_upcoming_shifts(branch_ids=None, from_date=None, limit=5):
+    """Načíta len najbližšie smeny od zadaného dátumu (predvolene dnes)."""
+
+    if from_date is None:
+        start_date = datetime.now(LOCAL_TIMEZONE).date().isoformat()
+    elif isinstance(from_date, date):
+        start_date = from_date.isoformat()
+    else:
+        start_date = str(from_date)
+    query = (
+        _shift_base_query()
+        .where(Shift.shift_date >= start_date)
+        .order_by(Shift.shift_date, Shift.start_time)
+        .limit(max(1, int(limit)))
+    )
+    if branch_ids is not None:
+        query = query.where(Employee.branch_id.in_(list(branch_ids)))
+    return db.session.execute(query).all()
+
+
+def count_shifts(branch_ids=None):
+    """Vráti počet všetkých smien bez načítania ich riadkov."""
+
+    query = select(func.count(Shift.id)).join(
+        Employee, Shift.employee_id == Employee.id
+    )
+    if branch_ids is not None:
+        query = query.where(Employee.branch_id.in_(list(branch_ids)))
+    return db.session.execute(query).scalar_one()

@@ -8,7 +8,7 @@ voľno).
 Pravidlá výpočtu (uvádzajú sa aj v exporte):
   - smena patrí do mesiaca podľa DÁTUMU ZAČIATKU (nočná smena z 30. na
     1. sa počíta celá do mesiaca, v ktorom začala),
-  - hodiny sú dĺžka smeny bez odpočítania prestávok,
+  - odpracované hodiny odpočítavajú evidovanú neplatenú prestávku,
   - nočné/sobotné/nedeľné/sviatočné hodiny sa určujú podľa skutočných
     kalendárnych dní, cez ktoré smena prechádza (nočná z piatka na
     sobotu má sobotné hodiny po polnoci); sobota/nedeľa a sviatok sa
@@ -17,7 +17,7 @@ Pravidlá výpočtu (uvádzajú sa aj v exporte):
 """
 
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from app.services.absence_service import get_absences_in_range
 from app.services.calendar_service import month_bounds
@@ -29,6 +29,9 @@ from app.services.holiday_service import (
 from app.services.publish_service import get_draft_shift_ids
 from app.services.shift_service import get_shifts_in_range
 from app.services.text_utils import safe_cell
+from app.services.shift_service.timing import (
+    LOCAL_TIMEZONE, UTC, _local_datetime, shift_datetime_range, shift_work_intervals,
+)
 
 ABSENCE_COLUMNS = ["Dovolenka", "PN", "OČR", "Náhradné voľno"]
 
@@ -38,65 +41,68 @@ WEEKDAY_SHORT = ["Po", "Ut", "St", "Št", "Pi", "So", "Ne"]
 def _overlap_hours(start, end, window_start, window_end):
     latest_start = max(start, window_start)
     earliest_end = min(end, window_end)
-
     if earliest_end <= latest_start:
         return 0.0
-
     return (earliest_end - latest_start).total_seconds() / 3600
 
 
-def split_shift_hours(shift_date, start_time, end_time):
-    """Rozdelí smenu na hodiny: ``total``, ``night`` (22-06),
-    ``saturday``, ``sunday``, ``holiday``.
+def split_shift_hours(
+    shift_date, start_time, end_time, break_minutes=0, break_start_time=None
+):
+    """Rozdelí čistý odpracovaný čas na celok, noc, sobotu, nedeľu a sviatok.
 
-    Ak je koniec skorší/rovnaký ako začiatok, smena prechádza cez polnoc.
+    Časy sa vyhodnocujú v Europe/Bratislava, ale trvania sa počítajú v UTC.
+    Prestávka sa odpočíta z konkrétneho časového intervalu; ak jej začiatok
+    nie je zadaný, použije sa stred smeny.
     """
 
-    day = datetime.strptime(shift_date, "%Y-%m-%d")
-
-    start_hour, start_minute = (int(x) for x in start_time.split(":")[:2])
-    end_hour, end_minute = (int(x) for x in end_time.split(":")[:2])
-
-    start = day.replace(hour=start_hour, minute=start_minute)
-    end = day.replace(hour=end_hour, minute=end_minute)
-
-    if end <= start:
-        end += timedelta(days=1)
-
+    shift_start, shift_end = shift_datetime_range(
+        shift_date, start_time, end_time
+    )
+    work_intervals = shift_work_intervals(
+        shift_date, start_time, end_time, break_minutes, break_start_time
+    )
     result = {
-        "total": (end - start).total_seconds() / 3600,
+        "total": sum(
+            (end - start).total_seconds() for start, end in work_intervals
+        ) / 3600,
         "night": 0.0,
         "saturday": 0.0,
         "sunday": 0.0,
         "holiday": 0.0,
     }
 
-    current_day = start.replace(hour=0, minute=0)
+    first_day = shift_start.astimezone(LOCAL_TIMEZONE).date()
+    last_day = (shift_end - timedelta(microseconds=1)).astimezone(LOCAL_TIMEZONE).date()
+    current_day = first_day
 
-    while current_day < end:
+    while current_day <= last_day:
         next_day = current_day + timedelta(days=1)
-        segment_start = max(start, current_day)
-        segment_end = min(end, next_day)
-        hours = (segment_end - segment_start).total_seconds() / 3600
+        day_start = _local_datetime(current_day, "00:00").astimezone(UTC)
+        day_end = _local_datetime(next_day, "00:00").astimezone(UTC)
+        night_morning_end = _local_datetime(current_day, "06:00").astimezone(UTC)
+        night_evening_start = _local_datetime(current_day, "22:00").astimezone(UTC)
 
-        if hours > 0:
-            result["night"] += _overlap_hours(
-                segment_start, segment_end,
-                current_day, current_day.replace(hour=6),
-            ) + _overlap_hours(
-                segment_start, segment_end,
-                current_day.replace(hour=22), next_day,
+        day_hours = 0.0
+        night_hours = 0.0
+        for work_start, work_end in work_intervals:
+            day_hours += _overlap_hours(
+                work_start, work_end, day_start, day_end
+            )
+            night_hours += _overlap_hours(
+                work_start, work_end, day_start, night_morning_end
+            )
+            night_hours += _overlap_hours(
+                work_start, work_end, night_evening_start, day_end
             )
 
-            weekday = current_day.weekday()
-
-            if weekday == 5:
-                result["saturday"] += hours
-            elif weekday == 6:
-                result["sunday"] += hours
-
-            if is_public_holiday(current_day.date()):
-                result["holiday"] += hours
+        result["night"] += night_hours
+        if current_day.weekday() == 5:
+            result["saturday"] += day_hours
+        elif current_day.weekday() == 6:
+            result["sunday"] += day_hours
+        if is_public_holiday(current_day):
+            result["holiday"] += day_hours
 
         current_day = next_day
 
@@ -169,7 +175,10 @@ def build_hours_report(year, month, branch_ids=None, only_published=False):
         if employee_id not in employees:
             continue
 
-        split = split_shift_hours(shift.shift_date, shift.start_time, shift.end_time)
+        split = split_shift_hours(
+            shift.shift_date, shift.start_time, shift.end_time,
+            shift.break_minutes, shift.break_start_time,
+        )
         row = row_for(employee_id)
 
         row.shifts += 1
@@ -189,6 +198,11 @@ def build_hours_report(year, month, branch_ids=None, only_published=False):
                 "weekday": WEEKDAY_SHORT[shift_day.weekday()],
                 "start": shift.start_time,
                 "end": shift.end_time,
+                "break_minutes": shift.break_minutes,
+                "break_start": (
+                    shift.break_start_time
+                    or ("stred smeny" if shift.break_minutes else "-")
+                ),
                 "hours": split["total"],
                 "night": split["night"],
                 "saturday": split["saturday"],
@@ -272,7 +286,9 @@ DETAIL_HEADERS = [
     "Deň",
     "Začiatok",
     "Koniec",
-    "Hodiny",
+    "Prestávka (min)",
+    "Začiatok prestávky",
+    "Odpracované hodiny",
     "Nočné (22-06)",
     "Sobota",
     "Nedeľa",
@@ -286,7 +302,12 @@ NOTES = [
     "Ako sa hodiny počítajú:",
     "Smena patrí do mesiaca podľa dátumu jej začiatku (nočná smena z "
     "posledného dňa mesiaca sa počíta celá do tohto mesiaca).",
-    "Hodiny sú dĺžka smeny bez odpočítania prestávok.",
+    "Odpracované hodiny sú dĺžka smeny po odpočítaní evidovanej "
+    "neplatenej prestávky.",
+    "Ak začiatok prestávky nie je zadaný, systém ju pre rozdelenie "
+    "príplatkov umiestni do stredu smeny.",
+    "Časové výpočty používajú Europe/Bratislava a skutočný uplynutý čas "
+    "vrátane zmien letného/zimného času.",
     "Nočné hodiny: 22:00 - 06:00.",
     "Sobotné, nedeľné a sviatočné hodiny sa určujú podľa skutočných "
     "kalendárnych dní, cez ktoré smena prechádza (nočná z piatka na "
@@ -363,7 +384,8 @@ def build_hours_workbook(report):
         [
             [
                 d["name"], d["branch_name"], d["date"], d["weekday"],
-                d["start"], d["end"], round(d["hours"], 2),
+                d["start"], d["end"], d["break_minutes"], d["break_start"],
+                round(d["hours"], 2),
                 round(d["night"], 2), round(d["saturday"], 2),
                 round(d["sunday"], 2), round(d["holiday"], 2),
                 d["shift_type"], d["department"], d["status"],

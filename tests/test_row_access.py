@@ -20,6 +20,7 @@ EMPLOYEE_FIELDS = (
     "active",
     "branch_id",
     "branch_name",
+    "birth_date",
 )
 
 
@@ -46,6 +47,7 @@ def test_employee_rows_have_named_fields_in_the_documented_order(app):
     assert row.first_name == "Anna" and row.last_name == "Nováková"
     assert row.position == "Predavač" and row.weekly_hours == 40
     assert row.active == 1 and row.branch_name
+    assert row.birth_date is None
 
     # indexy fungujú ďalej (staré testy a kód)
     assert row[1] == row.first_name and row[7] == row.branch_name
@@ -161,6 +163,8 @@ def test_shift_rows_have_named_fields_for_both_query_shapes(app):
         "department_name",
         "created_at",
         "employment_relationship_id",
+        "break_minutes",
+        "break_start_time",
     )
 
     for rows in (
@@ -176,6 +180,8 @@ def test_shift_rows_have_named_fields_for_both_query_shapes(app):
         assert row.department_name == "Pokladňa"
         assert row.shift_date == "2026-12-08"
         assert (row.start_time, row.end_time) == ("08:00", "16:00")
+        assert row.break_minutes == 30
+        assert row.break_start_time == "11:45"
 
     one = get_shift(shift_id)
     assert one._fields == (
@@ -187,8 +193,11 @@ def test_shift_rows_have_named_fields_for_both_query_shapes(app):
         "shift_type",
         "department_id",
         "employment_relationship_id",
+        "break_minutes",
+        "break_start_time",
     )
     assert one.employee_id == employee_id and one.department_id == department_id
+    assert one.break_minutes == 30 and one.break_start_time == "11:45"
 
 
 @pytest.mark.parametrize(

@@ -3,7 +3,7 @@
 Riadky zamestnanca (``get_employee`` / ``get_employees``) sú SQLAlchemy
 ``Row`` s pomenovanými poľami: ``id``, ``first_name``, ``last_name``,
 ``position``, ``weekly_hours``, ``active``, ``branch_id``,
-``branch_name``. Používaj názvy (``employee.active``), nie indexy.
+``branch_name``, ``birth_date``. Používaj názvy (``employee.active``), nie indexy.
 """
 
 from sqlalchemy import select
@@ -13,7 +13,12 @@ from app.orm_models import Branch, Employee, EmploymentRelationship
 
 
 def add_employee(
-    first_name, last_name, position, weekly_hours, branch_id=None
+    first_name,
+    last_name,
+    position,
+    weekly_hours,
+    branch_id=None,
+    birth_date=None,
 ):
     """Pridá zamestnanca do databázy (do danej pobočky, inak do
     predvolenej)."""
@@ -29,6 +34,11 @@ def add_employee(
         position=position,
         employment_type="custom",
         weekly_hours=weekly_hours,
+        birth_date=(
+            birth_date.isoformat()
+            if hasattr(birth_date, "isoformat")
+            else birth_date
+        ) or None,
         branch_id=branch_id,
     )
 
@@ -59,6 +69,7 @@ def _employee_columns():
         Employee.active,
         Employee.branch_id,
         Branch.name.label("branch_name"),
+        Employee.birth_date,
     )
 
 
@@ -96,6 +107,7 @@ def update_employee(
     last_name,
     position,
     weekly_hours,
+    birth_date=None,
 ):
     """Upraví údaje zamestnanca (pobočka sa nemení)."""
 
@@ -108,6 +120,9 @@ def update_employee(
     employee.last_name = last_name
     employee.position = position
     employee.weekly_hours = weekly_hours
+    employee.birth_date = (
+        birth_date.isoformat() if hasattr(birth_date, "isoformat") else birth_date
+    ) or None
 
     # Pri jednom pracovnom vzťahu zachováme pôvodné správanie formulára
     # zamestnanca. Keď má osoba viac vzťahov, Employee.weekly_hours je

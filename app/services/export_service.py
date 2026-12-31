@@ -3,7 +3,7 @@
 
 import io
 import os
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
@@ -24,6 +24,7 @@ from reportlab.platypus import (
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 
 from app.services.shift_service import shift_duration_hours
+from app.services.shift_service.timing import shift_datetime_range
 from app.services.text_utils import safe_cell
 
 HEADER_FILL = PatternFill(
@@ -39,7 +40,9 @@ COLUMNS = [
     "Dátum",
     "Začiatok",
     "Koniec",
-    "Hodiny",
+    "Prestávka (min)",
+    "Začiatok prestávky",
+    "Odpracované hodiny",
     "Typ smeny",
     "Oddelenie",
 ]
@@ -73,6 +76,8 @@ def build_shifts_workbook(shifts, title="Smeny"):
             department_name,
             created_at,
             employment_relationship_id,
+            break_minutes,
+            break_start_time,
         ) = shift
 
         sheet.cell(row=row_index, column=1, value=shift_id)
@@ -84,13 +89,24 @@ def build_shifts_workbook(shifts, title="Smeny"):
         sheet.cell(row=row_index, column=3, value=shift_date)
         sheet.cell(row=row_index, column=4, value=start_time)
         sheet.cell(row=row_index, column=5, value=end_time)
+        sheet.cell(row=row_index, column=6, value=break_minutes or 0)
+        break_start_label = (
+            break_start_time or ("stred smeny" if break_minutes else "-")
+        )
+        sheet.cell(row=row_index, column=7, value=break_start_label)
         sheet.cell(
             row=row_index,
-            column=6,
-            value=round(shift_duration_hours(start_time, end_time), 2),
+            column=8,
+            value=round(
+                shift_duration_hours(
+                    start_time, end_time, shift_date,
+                    break_minutes, break_start_time,
+                ),
+                2,
+            ),
         )
-        sheet.cell(row=row_index, column=7, value=safe_cell(shift_type))
-        sheet.cell(row=row_index, column=8, value=safe_cell(department_name or ""))
+        sheet.cell(row=row_index, column=9, value=safe_cell(shift_type))
+        sheet.cell(row=row_index, column=10, value=safe_cell(department_name or ""))
 
         row_index += 1
 
@@ -188,6 +204,8 @@ def build_shifts_pdf(shifts, title="Harmonogram smien"):
             department_name,
             created_at,
             employment_relationship_id,
+            break_minutes,
+            break_start_time,
         ) = shift
 
         table_data.append(
@@ -197,14 +215,19 @@ def build_shifts_pdf(shifts, title="Harmonogram smien"):
                 shift_date,
                 start_time,
                 end_time,
-                f"{shift_duration_hours(start_time, end_time):.1f}",
+                str(break_minutes or 0),
+                break_start_time or ("stred smeny" if break_minutes else "-"),
+                f"{shift_duration_hours(
+                    start_time, end_time, shift_date,
+                    break_minutes, break_start_time,
+                ):.1f}",
                 shift_type,
                 department_name or "-",
             ]
         )
 
     if len(table_data) == 1:
-        table_data.append(["-", "Žiadne smeny", "", "", "", "", "", ""])
+        table_data.append(["-", "Žiadne smeny", "", "", "", "", "", "", "", ""])
 
     table = Table(
         table_data,
@@ -213,6 +236,8 @@ def build_shifts_pdf(shifts, title="Harmonogram smien"):
             42 * mm,
             26 * mm,
             22 * mm,
+            22 * mm,
+            16 * mm,
             22 * mm,
             18 * mm,
             30 * mm,
@@ -303,29 +328,13 @@ def build_shifts_ics(shifts, calendar_name="Shift Planner"):
             department_name,
             created_at,
             employment_relationship_id,
+            break_minutes,
+            break_start_time,
         ) = shift
 
-        start_date_obj = date.fromisoformat(shift_date)
-        start_hour, start_minute = (
-            int(part) for part in start_time.split(":")[:2]
+        dtstart, dtend = shift_datetime_range(
+            shift_date, start_time, end_time
         )
-        end_hour, end_minute = (
-            int(part) for part in end_time.split(":")[:2]
-        )
-
-        dtstart = datetime.combine(
-            start_date_obj, datetime.min.time()
-        ).replace(hour=start_hour, minute=start_minute)
-
-        end_date_obj = start_date_obj
-
-        if end_time <= start_time:
-            # Nočná smena - koniec je až nasledujúci deň.
-            end_date_obj = start_date_obj + timedelta(days=1)
-
-        dtend = datetime.combine(
-            end_date_obj, datetime.min.time()
-        ).replace(hour=end_hour, minute=end_minute)
 
         summary = f"{first_name} {last_name} - {shift_type}"
         location = department_name or ""
@@ -335,14 +344,22 @@ def build_shifts_ics(shifts, calendar_name="Shift Planner"):
                 "BEGIN:VEVENT",
                 f"UID:shift-{shift_id}@shiftplanner",
                 f"DTSTAMP:{now_stamp}",
-                f"DTSTART:{dtstart.strftime('%Y%m%dT%H%M%S')}",
-                f"DTEND:{dtend.strftime('%Y%m%dT%H%M%S')}",
+                f"DTSTART:{dtstart.strftime('%Y%m%dT%H%M%SZ')}",
+                f"DTEND:{dtend.strftime('%Y%m%dT%H%M%SZ')}",
                 f"SUMMARY:{_ics_escape(summary)}",
             ]
         )
 
         if location:
             lines.append(f"LOCATION:{_ics_escape(location)}")
+        if break_minutes:
+            description = (
+                "Prestávka: "
+                + str(break_minutes)
+                + " min, začiatok "
+                + (break_start_time or "stred smeny")
+            )
+            lines.append(f"DESCRIPTION:{_ics_escape(description)}")
 
         lines.append("END:VEVENT")
 

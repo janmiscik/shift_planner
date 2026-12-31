@@ -1,7 +1,7 @@
-"""Pravidlá a validácia smien (kolízie, odpočinok, týždenný fond, oddelenia, absencie)."""
+"""Pravidlá a validácia smien: kolízie, odpočinok, fondy a absencie."""
 
 import os
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
 
@@ -10,14 +10,19 @@ from app.orm_models import Department, Shift
 from app.services.shift_service.timing import (
     shift_datetime_range,
     shift_duration_hours,
+    shift_gross_hours,
+    shift_work_intervals,
+    max_work_minutes_in_any_24h,
+    has_night_work,
+    default_break_minutes,
+    default_break_start_time,
     week_bounds,
 )
 
 # Minimálny odpočinok medzi dvomi po sebe idúcimi smenami (hodiny).
-# Zákonník práce (§ 92) vyžaduje spravidla 12 hodín nepretržitého
-# odpočinku počas 24 hodín (v niektorých prevádzkach/dohodou možno
-# skrátiť až na 8 h s náhradným odpočinkom) - preto je to
-# nastaviteľné cez premennú prostredia, predvolene 12.
+# Zákonník práce (§ 92) stanovuje spravidla 12 hodín nepretržitého
+# denného odpočinku; zákonné výnimky majú vlastné podmienky a náhradný
+# odpočinok. Konfigurácia je technická kontrola, nie povolenie obísť zákon.
 MIN_REST_HOURS = float(os.environ.get("MIN_REST_HOURS", 12))
 
 # Historická technická poistka, nie úplný právny model priemerovania
@@ -26,6 +31,10 @@ MIN_REST_HOURS = float(os.environ.get("MIN_REST_HOURS", 12))
 MAX_WEEKLY_HOURS_WITH_OVERTIME = float(
     os.environ.get("MAX_WEEKLY_HOURS_WITH_OVERTIME", 48)
 )
+
+# Konfigurovateľná technická poistka. Nie je univerzálnym právnym
+# limitom všetkých pracovných režimov.
+MAX_SHIFT_HOURS = float(os.environ.get("MAX_SHIFT_HOURS", 12))
 
 
 def has_shift_collision(
@@ -48,8 +57,9 @@ def has_shift_collision(
         shift_date, start_time, end_time
     )
 
-    window_start = (new_start - timedelta(days=1)).date().isoformat()
-    window_end = (new_end + timedelta(days=1)).date().isoformat()
+    base_day = date.fromisoformat(str(shift_date))
+    window_start = (base_day - timedelta(days=1)).isoformat()
+    window_end = (base_day + timedelta(days=2)).isoformat()
 
     query = select(
         Shift.id, Shift.shift_date, Shift.start_time, Shift.end_time
@@ -93,8 +103,9 @@ def get_adjacent_shift_gaps(
         shift_date, start_time, end_time
     )
 
-    window_start = (new_start - timedelta(days=3)).date().isoformat()
-    window_end = (new_end + timedelta(days=3)).date().isoformat()
+    base_day = date.fromisoformat(str(shift_date))
+    window_start = (base_day - timedelta(days=3)).isoformat()
+    window_end = (base_day + timedelta(days=4)).isoformat()
 
     query = select(
         Shift.id, Shift.shift_date, Shift.start_time, Shift.end_time
@@ -140,7 +151,10 @@ def get_scheduled_hours_in_week(
 
     monday, sunday = week_bounds(shift_date)
 
-    query = select(Shift.start_time, Shift.end_time).where(
+    query = select(
+        Shift.shift_date, Shift.start_time, Shift.end_time,
+        Shift.break_minutes, Shift.break_start_time,
+    ).where(
         Shift.employee_id == employee_id,
         Shift.shift_date.between(monday, sunday),
     )
@@ -150,7 +164,10 @@ def get_scheduled_hours_in_week(
 
     rows = db.session.execute(query).all()
 
-    return sum(shift_duration_hours(row[0], row[1]) for row in rows)
+    return sum(
+        shift_duration_hours(row[1], row[2], row[0], row[3], row[4])
+        for row in rows
+    )
 
 
 def get_scheduled_hours_in_week_for_department(
@@ -166,7 +183,10 @@ def get_scheduled_hours_in_week_for_department(
 
     monday, sunday = week_bounds(shift_date)
 
-    query = select(Shift.start_time, Shift.end_time).where(
+    query = select(
+        Shift.shift_date, Shift.start_time, Shift.end_time,
+        Shift.break_minutes, Shift.break_start_time,
+    ).where(
         Shift.employee_id == employee_id,
         Shift.department_id == department_id,
         Shift.shift_date.between(monday, sunday),
@@ -177,7 +197,10 @@ def get_scheduled_hours_in_week_for_department(
 
     rows = db.session.execute(query).all()
 
-    return sum(shift_duration_hours(row[0], row[1]) for row in rows)
+    return sum(
+        shift_duration_hours(row[1], row[2], row[0], row[3], row[4])
+        for row in rows
+    )
 
 
 def get_scheduled_hours_in_week_for_relationship(
@@ -190,7 +213,10 @@ def get_scheduled_hours_in_week_for_relationship(
 
     monday, sunday = week_bounds(shift_date)
 
-    query = select(Shift.start_time, Shift.end_time).where(
+    query = select(
+        Shift.shift_date, Shift.start_time, Shift.end_time,
+        Shift.break_minutes, Shift.break_start_time,
+    ).where(
         Shift.employee_id == employee_id,
         Shift.shift_date.between(monday, sunday),
     )
@@ -206,7 +232,10 @@ def get_scheduled_hours_in_week_for_relationship(
         query = query.where(Shift.id != exclude_shift_id)
 
     rows = db.session.execute(query).all()
-    return sum(shift_duration_hours(row[0], row[1]) for row in rows)
+    return sum(
+        shift_duration_hours(row[1], row[2], row[0], row[3], row[4])
+        for row in rows
+    )
 
 
 def _effective_relationship_weekly_limit(employee_id, employee, relationship):
@@ -290,6 +319,39 @@ def get_employee_weekly_hours_status(
     }
 
 
+def _age_on(birth_date, shift_date):
+    if not birth_date:
+        return None
+    try:
+        born = date.fromisoformat(str(birth_date))
+        day = date.fromisoformat(str(shift_date))
+    except (TypeError, ValueError):
+        return None
+    return day.year - born.year - ((day.month, day.day) < (born.month, born.day))
+
+
+def _minor_work_intervals(employee_id, shift_date, candidate, exclude_shift_id=None):
+    day = date.fromisoformat(str(shift_date))
+    query = select(
+        Shift.id, Shift.shift_date, Shift.start_time, Shift.end_time,
+        Shift.break_minutes, Shift.break_start_time,
+    ).where(
+        Shift.employee_id == employee_id,
+        Shift.shift_date.between(
+            (day - timedelta(days=2)).isoformat(),
+            (day + timedelta(days=2)).isoformat(),
+        ),
+    )
+    if exclude_shift_id is not None:
+        query = query.where(Shift.id != exclude_shift_id)
+    intervals = list(candidate)
+    for row in db.session.execute(query).all():
+        intervals.extend(
+            shift_work_intervals(row[1], row[2], row[3], row[4], row[5])
+        )
+    return intervals
+
+
 def validate_shift(
     employee_id,
     shift_date,
@@ -298,6 +360,8 @@ def validate_shift(
     department_id=None,
     exclude_shift_id=None,
     employment_relationship_id=None,
+    break_minutes=None,
+    break_start_time=None,
 ):
     """Overí biznis pravidlá pre smenu a vráti zoznam chybových hlášok.
 
@@ -312,6 +376,10 @@ def validate_shift(
     from app.services.absence_service import get_employee_absence_on_date
 
     errors = []
+    employee = get_employee(employee_id)
+    age = _age_on(employee.birth_date, shift_date) if employee is not None else None
+    is_minor = age is not None and age < 18
+    required_rest_hours = max(MIN_REST_HOURS, 14 if is_minor else 0)
 
     if not start_time or not end_time or start_time == end_time:
         errors.append(
@@ -319,6 +387,23 @@ def validate_shift(
         )
         # Ostatné kontroly pri neplatnom čase nemajú zmysel.
         return errors
+
+    try:
+        gross_duration = shift_gross_hours(shift_date, start_time, end_time)
+        if break_minutes is None:
+            break_minutes = default_break_minutes(
+                shift_date, start_time, end_time,
+                employee.birth_date if employee is not None else None,
+            )
+        if break_minutes and not break_start_time:
+            break_start_time = default_break_start_time(
+                shift_date, start_time, end_time, break_minutes
+            )
+        new_duration = shift_duration_hours(
+            start_time, end_time, shift_date, break_minutes, break_start_time
+        )
+    except ValueError as error:
+        return [str(error)]
 
     if has_shift_collision(
         employee_id,
@@ -339,18 +424,18 @@ def validate_shift(
         exclude_shift_id=exclude_shift_id,
     )
 
-    if rest_before is not None and rest_before < MIN_REST_HOURS:
+    if rest_before is not None and rest_before < required_rest_hours:
         errors.append(
             f"Medzi touto a predchádzajúcou smenou zamestnanca je len "
             f"{rest_before:.1f} h odpočinku (Zákonník práce vyžaduje "
-            f"aspoň {MIN_REST_HOURS:.0f} h)."
+            f"aspoň {required_rest_hours:.0f} h)."
         )
 
-    if rest_after is not None and rest_after < MIN_REST_HOURS:
+    if rest_after is not None and rest_after < required_rest_hours:
         errors.append(
             f"Medzi touto a nasledujúcou smenou zamestnanca je len "
             f"{rest_after:.1f} h odpočinku (Zákonník práce vyžaduje "
-            f"aspoň {MIN_REST_HOURS:.0f} h)."
+            f"aspoň {required_rest_hours:.0f} h)."
         )
 
     absence = get_employee_absence_on_date(employee_id, shift_date)
@@ -371,14 +456,44 @@ def validate_shift(
             f"({absence.absence_type})."
         )
 
-    employee = get_employee(employee_id)
+    if gross_duration > MAX_SHIFT_HOURS:
+        errors.append(
+            f"Smena je dlhšia ako nastavený technický limit "
+            f"{MAX_SHIFT_HOURS:g} h (zadaná dĺžka {gross_duration:.1f} h)."
+        )
 
-    new_duration = shift_duration_hours(start_time, end_time)
+    if is_minor:
+        if has_night_work(
+            shift_date, start_time, end_time, break_minutes, break_start_time
+        ):
+            errors.append(
+                "Mladistvému zamestnancovi nemožno naplánovať nočnú prácu. "
+                "Zákonná výnimka pre odbornú prípravu nie je v aplikácii "
+                "modelovaná."
+            )
+        candidate_intervals = shift_work_intervals(
+            shift_date, start_time, end_time, break_minutes, break_start_time
+        )
+        rolling_intervals = _minor_work_intervals(
+            employee_id, shift_date, candidate_intervals, exclude_shift_id
+        )
+        if max_work_minutes_in_any_24h(rolling_intervals) > 8 * 60:
+            errors.append(
+                "Mladistvý by prekročil 8 hodín práce v niektorom "
+                "24-hodinovom období."
+            )
     already_scheduled_total = get_scheduled_hours_in_week(
         employee_id,
         shift_date,
         exclude_shift_id=exclude_shift_id,
     )
+    if is_minor:
+        minor_weekly_limit = 30 if age <= 16 else 37.5
+        if already_scheduled_total + new_duration > minor_weekly_limit:
+            errors.append(
+                "Mladistvý by prekročil osobitný týždenný limit "
+                f"{minor_weekly_limit:g} h (vrátane smien evidovaných v aplikácii)."
+            )
 
     # Fond sa kontroluje samostatne pre vybraný pracovný vzťah.
     # Kolízie a odpočinok vyššie zostávajú na úrovni osoby, pretože

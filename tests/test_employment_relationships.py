@@ -430,7 +430,7 @@ def test_weekly_shift_limit_rejects_overrun_of_selected_relationship(tmp_path):
             employee_id,
             "2027-01-09",
             "06:00",
-            "07:00",
+            "08:00",
             employment_relationship_id=second_id,
         )
         assert any("vybraného pracovného vzťahu" in error for error in errors)
@@ -464,9 +464,9 @@ def test_weekly_hours_status_is_scoped_to_relationship(tmp_path):
             employee_id, "2027-01-05", second_id
         )
 
-        assert primary_status["used"] == 8.0
+        assert primary_status["used"] == 7.5
         assert primary_status["limit"] == 20.0
-        assert second_status["used"] == 8.0
+        assert second_status["used"] == 7.5
         assert second_status["limit"] == 15.0
 
 
@@ -537,6 +537,145 @@ def test_single_relationship_keeps_legacy_employee_weekly_hours_limit(tmp_path):
         add_shift(employee_id, "2027-02-02", "06:00", "14:00", "Ranná")
 
         errors = validate_shift(
-            employee_id, "2027-02-03", "06:00", "07:00",
+            employee_id, "2027-02-03", "06:00", "08:00",
         )
         assert any("týždenný pracovný fond" in error for error in errors)
+
+
+def test_five_eight_hour_net_shifts_fit_forty_hour_week(tmp_path):
+    from app.services.branch_service import get_default_branch_id
+    from app.services.employee_service import add_employee
+    from app.services.shift_service import (
+        add_shift, get_employee_weekly_hours_status, validate_shift,
+    )
+
+    app = _world(tmp_path)
+    with app.app_context():
+        employee_id = add_employee(
+            "Anna", "Prestávka", "Operátorka", 40,
+            branch_id=get_default_branch_id(),
+        )
+        for day in range(4, 9):
+            add_shift(
+                employee_id, f"2027-01-{day:02d}", "07:00", "15:30", "Ranná"
+            )
+
+        status = get_employee_weekly_hours_status(employee_id, "2027-01-08")
+        assert status["used"] == 40.0
+        assert status["limit"] == 40.0
+
+        errors = validate_shift(
+            employee_id, "2027-01-09", "07:00", "15:30"
+        )
+        assert any("týždenný pracovný fond" in error for error in errors)
+
+
+def test_shift_longer_than_configured_maximum_is_rejected(tmp_path):
+    from app.services.branch_service import get_default_branch_id
+    from app.services.employee_service import add_employee
+    from app.services.shift_service import validate_shift
+
+    app = _world(tmp_path)
+    with app.app_context():
+        employee_id = add_employee(
+            "Peter", "Dlhá smena", "Operátor", 60,
+            branch_id=get_default_branch_id(),
+        )
+        errors = validate_shift(
+            employee_id, "2027-01-04", "00:00", "23:00"
+        )
+        assert any("technický limit 12 h" in error for error in errors)
+
+
+def test_minor_cannot_be_scheduled_for_night_work(tmp_path):
+    from app.services.branch_service import get_default_branch_id
+    from app.services.employee_service import add_employee
+    from app.services.shift_service import validate_shift
+
+    app = _world(tmp_path)
+    with app.app_context():
+        employee_id = add_employee(
+            "Marek", "Mladistvý", "Pomocník", 30,
+            branch_id=get_default_branch_id(),
+            birth_date="2010-01-01",
+        )
+        errors = validate_shift(
+            employee_id, "2027-01-04", "22:00", "23:00"
+        )
+        assert any("mladistvému" in error.lower() for error in errors)
+
+
+def test_daily_rest_uses_real_elapsed_time_across_autumn_dst(tmp_path):
+    from app.services.branch_service import get_default_branch_id
+    from app.services.employee_service import add_employee
+    from app.services.shift_service import add_shift, validate_shift
+
+    app = _world(tmp_path)
+    with app.app_context():
+        employee_id = add_employee(
+            "Jana", "Zmena času", "Operátorka", 40,
+            branch_id=get_default_branch_id(),
+        )
+        # Koniec 02:30 počas prvého výskytu pri jesennom návrate času.
+        add_shift(
+            employee_id, "2027-10-30", "18:00", "02:30", "Nočná"
+        )
+        # Od 02:30 CEST do 14:00 CET uplynie 12,5 reálnej hodiny.
+        errors = validate_shift(
+            employee_id, "2027-10-31", "14:00", "18:00"
+        )
+        assert not any("odpočinku" in error.lower() for error in errors)
+
+
+def test_minor_cannot_exceed_eight_work_hours_in_any_24_hours(tmp_path):
+    from app.services.branch_service import get_default_branch_id
+    from app.services.employee_service import add_employee
+    from app.services.shift_service import add_shift, validate_shift
+
+    app = _world(tmp_path)
+    with app.app_context():
+        employee_id = add_employee(
+            "Marek", "Denný limit", "Pomocník", 37.5,
+            branch_id=get_default_branch_id(),
+            birth_date="2010-01-01",
+        )
+        add_shift(
+            employee_id, "2027-01-04", "07:00", "16:00", "Denná"
+        )
+        # Prestávka zníži prvú smenu na 8,5 h; nová hodina spadá do
+        # rovnakého kĺzavého 24-hodinového okna.
+        errors = validate_shift(
+            employee_id, "2027-01-05", "06:30", "07:30"
+        )
+        assert any("8 hodín práce" in error for error in errors)
+
+
+def test_minor_weekly_limit_is_checked_across_employment_relationships(tmp_path):
+    from app.services.branch_service import get_default_branch_id
+    from app.services.employment_service import add_employment_relationship
+    from app.services.employee_service import add_employee
+    from app.services.shift_service import add_shift, validate_shift
+
+    app = _world(tmp_path)
+    with app.app_context():
+        employee_id = add_employee(
+            "Marek", "Týždenný limit", "Pomocník", 40,
+            branch_id=get_default_branch_id(),
+            birth_date="2011-01-01",
+        )
+        second_relationship_id = add_employment_relationship(
+            employee_id, "employment", "Druhý druh práce", 15,
+            "2027-01-04", None,
+        )
+        for day in (4, 5):
+            add_shift(
+                employee_id, f"2027-01-{day:02d}", "07:00", "15:30", "Denná"
+            )
+        add_shift(
+            employee_id, "2027-01-06", "07:00", "15:30", "Denná",
+            employment_relationship_id=second_relationship_id,
+        )
+        errors = validate_shift(
+            employee_id, "2027-01-07", "07:00", "15:30"
+        )
+        assert any("30 h" in error for error in errors)

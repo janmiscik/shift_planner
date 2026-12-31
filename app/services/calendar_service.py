@@ -94,6 +94,8 @@ def shifts_to_fullcalendar_events(shifts, draft_ids=None, unavailable_ids=None):
             department_name,
             created_at,
             employment_relationship_id,
+            break_minutes,
+            break_start_time,
         ) = shift
 
         # Nočná smena (koniec <= začiatok) v skutočnosti končí až
@@ -145,6 +147,8 @@ def shifts_to_fullcalendar_events(shifts, draft_ids=None, unavailable_ids=None):
                     "shiftType": shift_type,
                     "departmentId": department_id,
                     "departmentName": department_name,
+                    "breakMinutes": break_minutes,
+                    "breakStartTime": break_start_time,
                     "overnight": end_time <= start_time,
                     "weeklyHours": hours_status,
                     "draft": is_draft,

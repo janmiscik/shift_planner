@@ -1,6 +1,6 @@
 """Smeny: zoznam, exporty, pridanie, úprava a zmazanie."""
 
-from datetime import date
+from datetime import date, time
 from flask import (
     flash,
     redirect,
@@ -26,6 +26,9 @@ from app.services.employment_service import (
     RELATIONSHIP_TYPE_LABELS,
     get_default_employment_relationship,
     get_employee_employment_relationships,
+)
+from app.services.shift_service.timing import (
+    default_break_minutes, default_break_start_time,
 )
 from app.services.shift_service import (
     add_shift,
@@ -235,8 +238,14 @@ def add_shift_page():
     end_time = form.end_time.data.strftime("%H:%M")
     shift_type = form.shift_type.data
     department_id = form.department_id.data or None
-
     employee = get_employee(employee_id)
+    break_minutes = form.break_minutes.data
+    break_start_time = (
+        form.break_start_time.data.strftime("%H:%M")
+        if form.break_start_time.data else None
+    )
+    if not break_minutes:
+        break_start_time = None
 
     if employee is None or not employee.active:
         flash("Neaktívnemu zamestnancovi nie je možné pridať smenu.", "error")
@@ -247,6 +256,22 @@ def add_shift_page():
             selected_date=shift_date,
             form=form,
             employment_relationship_options=relationship_options,
+        )
+
+    try:
+        if break_minutes is None:
+            break_minutes = default_break_minutes(
+                shift_date, start_time, end_time, employee.birth_date
+            )
+        if break_minutes and not break_start_time:
+            break_start_time = default_break_start_time(
+                shift_date, start_time, end_time, break_minutes
+            )
+    except ValueError as error:
+        flash(str(error), "error")
+        return render_template(
+            "add_shift.html", employees=employees, selected_date=shift_date,
+            form=form, employment_relationship_options=relationship_options,
         )
 
     # Súbežná zmena (dvaja manažéri naraz): pravidlá sa overujú a smena
@@ -266,6 +291,8 @@ def add_shift_page():
             end_time,
             department_id=department_id,
             employment_relationship_id=selected_relationship_id,
+            break_minutes=break_minutes,
+            break_start_time=break_start_time,
         )
 
         if errors:
@@ -288,6 +315,8 @@ def add_shift_page():
             shift_type,
             department_id=department_id,
             employment_relationship_id=selected_relationship_id,
+            break_minutes=break_minutes,
+            break_start_time=break_start_time,
         )
 
     _warn_about_availability(employee_id, shift_date, start_time, end_time)
@@ -324,6 +353,11 @@ def edit_shift_page(shift_id):
     ]
 
     if request.method == "GET":
+        form.break_minutes.data = shift.break_minutes or 0
+        form.break_start_time.data = (
+            time.fromisoformat(shift.break_start_time)
+            if shift.break_start_time else None
+        )
         return render_template(
             "edit_shift.html",
             shift=shift,
@@ -347,6 +381,28 @@ def edit_shift_page(shift_id):
     end_time = form.end_time.data.strftime("%H:%M")
     shift_type = form.shift_type.data
     department_id = form.department_id.data or None
+    employee = get_employee(employee_id)
+    break_minutes = form.break_minutes.data
+    break_start_time = (
+        form.break_start_time.data.strftime("%H:%M")
+        if form.break_start_time.data else None
+    )
+    try:
+        if break_minutes is None:
+            break_minutes = default_break_minutes(
+                shift_date, start_time, end_time,
+                employee.birth_date if employee is not None else None,
+            )
+        if break_minutes and not break_start_time:
+            break_start_time = default_break_start_time(
+                shift_date, start_time, end_time, break_minutes
+            )
+    except ValueError as error:
+        flash(str(error), "error")
+        return render_template(
+            "edit_shift.html", shift=shift, employees=employees, form=form,
+            employment_relationship_options=relationship_options,
+        )
 
     # Prázdna voľba znamená predvolený vzťah, aj keď sa mení už
     # existujúca smena (inak by služba zachovala pôvodný vzťah).
@@ -370,6 +426,8 @@ def edit_shift_page(shift_id):
             department_id=department_id,
             exclude_shift_id=shift_id,
             employment_relationship_id=selected_relationship_id,
+            break_minutes=break_minutes,
+            break_start_time=break_start_time,
         )
 
         if errors:
@@ -393,6 +451,8 @@ def edit_shift_page(shift_id):
             shift_type,
             department_id=department_id,
             employment_relationship_id=selected_relationship_id,
+            break_minutes=break_minutes,
+            break_start_time=break_start_time,
         )
 
     _warn_about_availability(employee_id, shift_date, start_time, end_time)

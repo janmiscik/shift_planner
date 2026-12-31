@@ -1,5 +1,7 @@
 """Zamestnanci, ich účty, funkcia manažéra a priradenie k oddeleniam."""
 
+from datetime import date
+
 from flask import (
     flash,
     redirect,
@@ -128,6 +130,7 @@ def add_employee_page():
                 form.position.data,
                 form.weekly_hours.data,
                 branch_id=branch_id,
+                birth_date=form.birth_date.data,
             )
 
             create_employee_user(
@@ -161,6 +164,9 @@ def edit_employee_page(employee_id):
         form.last_name.data = employee.last_name
         form.position.data = employee.position
         form.weekly_hours.data = employee.weekly_hours
+        form.birth_date.data = (
+            date.fromisoformat(employee.birth_date) if employee.birth_date else None
+        )
 
     assignments = get_employee_departments(employee_id)
     total_weekly_hours = get_employee_department_hours(employee_id)
@@ -195,6 +201,7 @@ def edit_employee_page(employee_id):
             form.last_name.data,
             form.position.data,
             form.weekly_hours.data,
+            birth_date=form.birth_date.data,
         )
 
         return redirect("/employees")

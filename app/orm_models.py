@@ -251,6 +251,10 @@ class Shift(db.Model):
     shift_date = db.Column(db.String, nullable=False)
     start_time = db.Column(db.String, nullable=False)
     end_time = db.Column(db.String, nullable=False)
+    # Nepočíta sa do odpracovaného času; začiatok umožňuje presné
+    # rozdelenie nočných/sobotných/nedeľných/sviatočných hodín.
+    break_minutes = db.Column(db.Integer, nullable=False, default=0, server_default="0")
+    break_start_time = db.Column(db.String, nullable=True)
     shift_type = db.Column(db.String, nullable=False)
     department_id = db.Column(
         db.Integer,
@@ -344,6 +348,10 @@ class ShiftTemplateEntry(db.Model):
     )
     start_time = db.Column(db.String, nullable=False)
     end_time = db.Column(db.String, nullable=False)
+    # Nepočíta sa do odpracovaného času; začiatok umožňuje presné
+    # rozdelenie nočných/sobotných/nedeľných/sviatočných hodín.
+    break_minutes = db.Column(db.Integer, nullable=True)
+    break_start_time = db.Column(db.String, nullable=True)
     shift_type = db.Column(db.String, nullable=False)
     department_id = db.Column(
         db.Integer,

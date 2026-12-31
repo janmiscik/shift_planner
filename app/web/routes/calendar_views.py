@@ -23,6 +23,11 @@ from app.services.department_service import (
 from app.services.employee_department_service import (
     get_employee_departments,
 )
+from app.services.shift_service.timing import (
+    default_break_start_time,
+    shift_datetime_range,
+    shift_work_intervals,
+)
 from app.services.shift_service import (
     filter_shifts_by_department,
     get_shift,
@@ -300,6 +305,23 @@ def api_move_shift(shift_id):
     new_start = payload.get("start_time", shift.start_time)
     new_end = payload.get("end_time", shift.end_time)
 
+    break_start_time = shift.break_start_time
+    if shift.break_minutes:
+        try:
+            shift_datetime_range(new_date, new_start, new_end)
+        except ValueError:
+            pass  # validate_shift vráti chybu neplatného lokálneho času.
+        else:
+            try:
+                shift_work_intervals(
+                    new_date, new_start, new_end,
+                    shift.break_minutes, break_start_time,
+                )
+            except ValueError:
+                break_start_time = default_break_start_time(
+                    new_date, new_start, new_end, shift.break_minutes
+                )
+
     # Pozri poznámku o súbežnosti v app/web/routes/shifts.py.
     with lock_employee_for_write(shift.employee_id):
         errors = validate_shift(
@@ -310,6 +332,8 @@ def api_move_shift(shift_id):
             department_id=shift.department_id,
             exclude_shift_id=shift_id,
             employment_relationship_id=shift.employment_relationship_id,
+            break_minutes=shift.break_minutes,
+            break_start_time=break_start_time,
         )
 
         if errors:

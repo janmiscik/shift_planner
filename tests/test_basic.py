@@ -263,7 +263,7 @@ def test_shift_collision_is_rejected(client):
 
 def test_shift_exceeding_weekly_hours_is_rejected(client):
     employee_id, department_id = _create_employee_with_department(
-        client, weekly_hours="20", dept_hours="10"
+        client, weekly_hours="15", dept_hours="10"
     )
 
     post(
@@ -287,7 +287,7 @@ def test_shift_exceeding_weekly_hours_is_rejected(client):
             "department_id": str(department_id),
             "shift_date": "2026-09-22",
             "start_time": "08:00",
-            "end_time": "23:00",  # 15h -> 21h spolu, nad fondom 20h
+            "end_time": "20:00",  # 12h -> 17,5h spolu po prestávke, nad fondom 15h
             "shift_type": "Nočná",
         },
     )
@@ -480,7 +480,7 @@ def test_calendar_event_flags_near_weekly_limit(client):
     )
     employee_id = get_employees()[0][0]
 
-    # 8h + 10h = 18h z 20h fondu = 90 % -> "near"
+    # 7,5h + 9,5h = 17h z 20h fondu = 85 % -> "near"
     post(
         client,
         "/shifts/add",
@@ -513,7 +513,7 @@ def test_calendar_event_flags_near_weekly_limit(client):
     for event in events:
         assert "hours-near" in event["className"]
         assert event["extendedProps"]["weeklyHours"]["status"] == "near"
-        assert event["extendedProps"]["weeklyHours"]["used"] == 18.0
+        assert event["extendedProps"]["weeklyHours"]["used"] == 17.0
 
 
 def test_calendar_event_flags_over_weekly_limit_after_fund_reduction(client):
@@ -676,8 +676,8 @@ def test_shifts_export_ics(client):
     assert content.startswith("BEGIN:VCALENDAR\r\n")
     assert content.strip().endswith("END:VCALENDAR")
     assert "BEGIN:VEVENT" in content
-    assert "DTSTART:20260921T060000" in content
-    assert "DTEND:20260921T140000" in content
+    assert "DTSTART:20260921T040000Z" in content
+    assert "DTEND:20260921T120000Z" in content
 
 
 def test_shifts_export_ics_overnight_shift_spans_next_day(client):
@@ -701,8 +701,8 @@ def test_shifts_export_ics_overnight_shift_spans_next_day(client):
     response = client.get("/shifts/export.ics")
     content = response.get_data(as_text=True)
 
-    assert "DTSTART:20260921T220000" in content
-    assert "DTEND:20260922T060000" in content
+    assert "DTSTART:20260921T200000Z" in content
+    assert "DTEND:20260922T040000Z" in content
 
 
 def test_employee_export_ics_contains_only_their_shifts(client):
@@ -1390,7 +1390,7 @@ def test_admin_backup_route_downloads_database(client):
 
 
 # ---------------------------------------------------------------------
-# Minimálny odpočinok medzi zmenami + zákonný strop 48h/týždeň
+# Minimálny odpočinok medzi zmenami + technická týždenná poistka
 # ---------------------------------------------------------------------
 
 def test_insufficient_rest_between_shifts_is_rejected(client):
@@ -1517,6 +1517,7 @@ def test_weekly_hours_safety_guard_overrides_higher_personal_fund(client):
         "2026-09-22",
         "2026-09-23",
         "2026-09-24",
+        "2026-09-25",
     ):
         post(
             client,
@@ -1533,7 +1534,7 @@ def test_weekly_hours_safety_guard_overrides_higher_personal_fund(client):
 
     from app.services.shift_service import get_shifts
 
-    assert len(get_shifts()) == 4  # 40 h spolu
+    assert len(get_shifts()) == 5  # 5 x 9,5 h = 47,5 h po prestávkach
 
     response = post(
         client,
@@ -1541,14 +1542,14 @@ def test_weekly_hours_safety_guard_overrides_higher_personal_fund(client):
         data={
             "employee_id": str(employee_id),
             "department_id": "",
-            "shift_date": "2026-09-25",
+            "shift_date": "2026-09-26",
             "start_time": "06:00",
             "end_time": "16:00",
             "shift_type": "Ranná",
         },
     )
 
-    assert len(get_shifts()) == 4
+    assert len(get_shifts()) == 5
     assert "týždenný kontrolný limit" in response.get_data(as_text=True)
 
 

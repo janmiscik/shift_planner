@@ -519,7 +519,7 @@ def test_approval_blocked_by_weekly_hours_limit(sw):
     ids = sw.test_ids
 
     with sw.app_context():
-        db.session.get(Employee, ids["cyril"]).weekly_hours = 16    # už má 2 x 8 h
+        db.session.get(Employee, ids["cyril"]).weekly_hours = 16    # už má 2 x 7,5 h; ďalšia 7,5 h smena prekročí fond
         db.session.commit()
 
     swap_id = to_pending_manager(sw)

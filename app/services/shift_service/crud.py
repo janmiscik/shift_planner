@@ -25,6 +25,8 @@ def add_shift(
     department_id=None,
     published=None,
     employment_relationship_id=None,
+    break_minutes=None,
+    break_start_time=None,
 ):
     """Pridá smenu konkrétnemu zamestnancovi.
 
@@ -45,12 +47,30 @@ def add_shift(
         on_date=shift_date,
     )
 
+    if break_minutes is None:
+        from app.services.employee_service import get_employee
+        from app.services.shift_service.timing import default_break_minutes
+        employee = get_employee(employee_id)
+        break_minutes = default_break_minutes(
+            shift_date, start_time, end_time,
+            employee.birth_date if employee is not None else None,
+        )
+    if not break_minutes:
+        break_start_time = None
+    if break_minutes and not break_start_time:
+        from app.services.shift_service.timing import default_break_start_time
+        break_start_time = default_break_start_time(
+            shift_date, start_time, end_time, break_minutes
+        )
+
     shift = Shift(
         employee_id=employee_id,
         employment_relationship_id=employment_relationship_id,
         shift_date=shift_date,
         start_time=start_time,
         end_time=end_time,
+        break_minutes=int(break_minutes or 0),
+        break_start_time=break_start_time or None,
         shift_type=shift_type,
         department_id=department_id or None,
         created_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
@@ -72,6 +92,8 @@ def update_shift(
     shift_type,
     department_id=None,
     employment_relationship_id=None,
+    break_minutes=None,
+    break_start_time=None,
 ):
     """Upraví existujúcu smenu."""
 
@@ -101,6 +123,12 @@ def update_shift(
     shift.shift_date = shift_date
     shift.start_time = start_time
     shift.end_time = end_time
+    if break_minutes is not None:
+        shift.break_minutes = int(break_minutes)
+        if int(break_minutes) > 0:
+            shift.break_start_time = break_start_time or None
+        else:
+            shift.break_start_time = None
     shift.shift_type = shift_type
     shift.department_id = department_id or None
 
@@ -118,6 +146,21 @@ def move_shift(shift_id, shift_date, start_time, end_time):
     shift.shift_date = shift_date
     shift.start_time = start_time
     shift.end_time = end_time
+
+    if shift.break_minutes:
+        from app.services.shift_service.timing import (
+            default_break_start_time,
+            shift_work_intervals,
+        )
+        try:
+            shift_work_intervals(
+                shift_date, start_time, end_time,
+                shift.break_minutes, shift.break_start_time,
+            )
+        except ValueError:
+            shift.break_start_time = default_break_start_time(
+                shift_date, start_time, end_time, shift.break_minutes
+            )
 
     db.session.commit()
 

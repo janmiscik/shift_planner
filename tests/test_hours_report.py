@@ -141,6 +141,38 @@ def test_split_shift_hours(shift_date, start, end, total, night, saturday, sunda
     )
 
 
+def test_split_shift_hours_subtracts_break_from_the_correct_pay_categories():
+    result = split_shift_hours(
+        "2026-09-04", "22:00", "06:00", 30, "01:45"
+    )
+    assert result["total"] == pytest.approx(7.5)
+    assert result["night"] == pytest.approx(7.5)
+    assert result["saturday"] == pytest.approx(5.5)
+
+
+def test_spring_dst_night_shift_is_seven_real_hours():
+    result = split_shift_hours("2027-03-27", "22:00", "06:00")
+    assert result["total"] == pytest.approx(7)
+    assert result["night"] == pytest.approx(7)
+    assert result["saturday"] == pytest.approx(2)
+    assert result["sunday"] == pytest.approx(5)
+
+
+def test_autumn_dst_night_shift_is_nine_real_hours():
+    result = split_shift_hours("2027-10-30", "22:00", "06:00")
+    assert result["total"] == pytest.approx(9)
+    assert result["night"] == pytest.approx(9)
+    assert result["saturday"] == pytest.approx(2)
+    assert result["sunday"] == pytest.approx(7)
+
+
+def test_nonexistent_local_clock_time_is_rejected():
+    from app.services.shift_service.timing import shift_datetime_range
+
+    with pytest.raises(ValueError, match="neexistuje"):
+        shift_datetime_range("2027-03-28", "02:30", "04:00")
+
+
 # ---------------------------------------------------------------------
 # Prehľad
 # ---------------------------------------------------------------------
@@ -237,24 +269,40 @@ def test_report_totals_per_employee(hw):
 
     anna = rows["Anna Prvá"]
     assert anna.shifts == 6
-    assert anna.hours == pytest.approx(44)
-    assert anna.night == pytest.approx(24)
-    assert anna.saturday == pytest.approx(8)     # 6 h (pi->so) + 2 h (so)
-    assert anna.sunday == pytest.approx(6)
+    assert anna.hours == pytest.approx(41.5)
+    assert anna.night == pytest.approx(22.5)
+    assert anna.saturday == pytest.approx(7.5)   # 5,5 h piatok->sobota + 2 h sobota
+    assert anna.sunday == pytest.approx(5.5)
     assert anna.holiday == pytest.approx(0)
     assert anna.absence_days == {"Dovolenka": 3, "PN": 0, "OČR": 0, "Náhradné voľno": 0}
 
     cyril = rows["Cyril Tretí"]
-    assert (cyril.shifts, cyril.hours, cyril.night) == (2, pytest.approx(13), pytest.approx(1))
+    assert (cyril.shifts, cyril.hours, cyril.night) == (2, pytest.approx(12.5), pytest.approx(1))
     assert cyril.absence_days["PN"] == 3        # 14., 15. a 16. september sú pracovné dni
 
     boris = rows["Boris Druhý"]
-    assert boris.hours == pytest.approx(8) and boris.absence_days["Dovolenka"] == 5
+    assert boris.hours == pytest.approx(7.5) and boris.absence_days["Dovolenka"] == 5
 
     assert rep.working_days == 22
     assert rep.totals.shifts == 9
-    assert rep.totals.hours == pytest.approx(65)
+    assert rep.totals.hours == pytest.approx(61.5)
     assert rep.totals.absence_days["Dovolenka"] == 8
+
+
+def test_0830_shift_is_reported_as_eight_work_hours(hw):
+    from app.services.shift_service import add_shift
+
+    with hw.app_context():
+        add_shift(
+            hw.test_ids["anna"],
+            "2026-09-20",
+            "07:00",
+            "15:30",
+            "Denná",
+        )
+
+    anna = by_name(report(hw))["Anna Prvá"]
+    assert anna.hours == pytest.approx(49.5)
 
 
 def test_report_counts_work_on_a_real_day_of_rest(hw):
@@ -262,8 +310,8 @@ def test_report_counts_work_on_a_real_day_of_rest(hw):
 
     anna = may["Anna Prvá"]
     assert anna.shifts == 1
-    assert anna.hours == pytest.approx(8)
-    assert anna.holiday == pytest.approx(8)
+    assert anna.hours == pytest.approx(7.5)
+    assert anna.holiday == pytest.approx(7.5)
 
 
 def test_employees_without_activity_are_left_out_and_sorted_by_surname(hw):
@@ -277,7 +325,7 @@ def test_only_published_excludes_drafts(hw):
     rows = by_name(report(hw, only_published=True))
 
     assert rows["Anna Prvá"].shifts == 5
-    assert rows["Anna Prvá"].hours == pytest.approx(40)
+    assert rows["Anna Prvá"].hours == pytest.approx(37.5)
 
 
 def test_shift_across_month_end_belongs_to_the_month_it_starts_in(hw):
@@ -301,7 +349,7 @@ def test_branch_scope(hw):
     only_a = report(hw, branch_ids=[ids["a"]])
 
     assert [r.name for r in only_a.rows] == ["Anna Prvá", "Cyril Tretí"]
-    assert only_a.totals.hours == pytest.approx(57)
+    assert only_a.totals.hours == pytest.approx(54)
 
     assert [r.name for r in report(hw, branch_ids=[ids["b"]]).rows] == ["Boris Druhý"]
     assert report(hw, branch_ids=[]).rows == []
@@ -316,14 +364,14 @@ def test_page_for_admin_and_manager(hw):
 
     assert "Prehľad hodín" in admin_html
     assert "Anna Prvá" in admin_html and "Boris Druhý" in admin_html
-    assert "65,00" in admin_html                     # súčet za všetky pobočky
+    assert "61,50" in admin_html                     # súčet po odpočítaní prestávok
     assert "pracovných dní: <strong>22</strong>" in admin_html
 
     manager_html = login(hw, "mgr_a", "managerpass1").get("/reports/hours?year=2026&month=9").get_data(as_text=True)
 
     assert "Anna Prvá" in manager_html and "Cyril Tretí" in manager_html
     assert "Boris Druhý" not in manager_html
-    assert "57,00" in manager_html
+    assert "54,00" in manager_html
 
 
 def test_branch_filter_and_foreign_branch_is_ignored(hw):
@@ -343,7 +391,7 @@ def test_only_published_option_and_invalid_parameters(hw):
 
     html = admin.get("/reports/hours?year=2026&month=9&only_published=1").get_data(as_text=True)
     assert "len zverejnené smeny" in html
-    assert "61,00" in html                           # 65 - 4 h konceptu
+    assert "57,50" in html                           # 61,5 - 4 h konceptu
 
     # Neplatné parametre nespadnú (použije sa aktuálny mesiac).
     assert admin.get("/reports/hours?year=abc&month=99").status_code == 200
@@ -383,15 +431,15 @@ def test_xlsx_export(hw):
     assert overview[0][:4] == ("Zamestnanec", "Pobočka", "Smien", "Hodiny spolu")
 
     anna = [row for row in overview if row[0] == "Anna Prvá"][0]
-    assert anna[1] == "Košice" and anna[2] == 6 and anna[3] == 44
-    assert anna[4] == 24 and anna[5] == 8 and anna[6] == 6 and anna[7] == 0
+    assert anna[1] == "Košice" and anna[2] == 6 and anna[3] == 41.5
+    assert anna[4] == 22.5 and anna[5] == 7.5 and anna[6] == 5.5 and anna[7] == 0
     assert anna[8] == 3                      # dovolenka, prac. dni
 
-    assert overview[-1][0] == "Spolu" and overview[-1][3] == 65
+    assert overview[-1][0] == "Spolu" and overview[-1][3] == 61.5
 
     details = list(workbook["Smeny"].iter_rows(values_only=True))
     assert len(details) - 1 == 9
-    assert any(row[0] == "Anna Prvá" and row[13] == "koncept" for row in details[1:])
+    assert any(row[0] == "Anna Prvá" and row[15] == "koncept" for row in details[1:])
 
     notes = " ".join(str(c) for row in workbook["Poznámky"].iter_rows(values_only=True) for c in row if c)
     assert "dátumu jej začiatku" in notes and "Pracovných dní v mesiaci: 22" in notes
@@ -425,8 +473,8 @@ def test_csv_export(hw):
     assert rows[0][0] == "Zamestnanec" and rows[0][3] == "Hodiny spolu"
 
     anna = [row for row in rows if row[0] == "Anna Prvá"][0]
-    assert anna[2] == "6" and anna[3] == "44,00" and anna[4] == "24,00"
-    assert rows[-1][0] == "Spolu" and rows[-1][3] == "65,00"
+    assert anna[2] == "6" and anna[3] == "41,50" and anna[4] == "22,50"
+    assert rows[-1][0] == "Spolu" and rows[-1][3] == "61,50"
 
     manager_text = login(hw, "mgr_a", "managerpass1").get("/reports/hours/export.csv?year=2026&month=9").data.decode("utf-8")
     assert "Boris Druhý" not in manager_text

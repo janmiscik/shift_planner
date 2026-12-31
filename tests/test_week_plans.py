@@ -347,9 +347,12 @@ def test_save_template_from_week_and_list_it(plan_world):
 
     with plan_world.app_context():
         templates = get_templates()
+        from app.services.week_plan_service import entries_from_template
+        saved_entries = entries_from_template(templates[0][0])
 
     # 3 (Anna) + 3 (Cyril) + 1 (Dana) smien z pobočky A.
     assert [(t[1], t[4]) for t in templates] == [("Štandard", 7)]
+    assert all(entry.break_minutes == 30 for entry in saved_entries)
 
     html = admin.get("/shifts/templates").get_data(as_text=True)
     assert "Štandard" in html and "Košice" in html

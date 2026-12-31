@@ -1,5 +1,7 @@
 """Flask-WTF formuláre - CSRF ochrana a backendová validácia vstupov."""
 
+from datetime import date
+
 from flask_wtf import FlaskForm
 from wtforms import (
     DateField,
@@ -18,6 +20,7 @@ from wtforms.validators import (
     Length,
     NumberRange,
     Optional,
+    ValidationError,
 )
 
 from app.services.leave_request_service import LEAVE_REQUEST_TYPES
@@ -56,6 +59,15 @@ class EmployeeForm(FlaskForm):
         "Pozícia",
         validators=[DataRequired(message="Zadaj pozíciu."), Length(max=100)],
     )
+    birth_date = DateField(
+        "Dátum narodenia",
+        validators=[Optional()],
+    )
+
+    def validate_birth_date(self, field):
+        if field.data and field.data > date.today():
+            raise ValidationError("Dátum narodenia nemôže byť v budúcnosti.")
+
     weekly_hours = FloatField(
         "Týždenný pracovný fond",
         validators=[
@@ -182,6 +194,14 @@ class ShiftForm(FlaskForm):
     end_time = TimeField(
         "Koniec smeny",
         validators=[DataRequired(message="Zadaj koniec smeny.")],
+    )
+    break_minutes = IntegerField(
+        "Prestávka (minúty)",
+        validators=[Optional(), NumberRange(min=0, max=240)],
+    )
+    break_start_time = TimeField(
+        "Začiatok prestávky",
+        validators=[Optional()],
     )
     shift_type = SelectField(
         "Typ smeny",

@@ -25,6 +25,12 @@ from app.orm_models import (
     ShiftTemplateEntry,
 )
 from app.services.employee_service import get_employee
+from app.services.shift_service.timing import (
+    default_break_minutes,
+    default_break_start_time,
+    shift_datetime_range,
+    shift_work_intervals,
+)
 from app.services.shift_service import (
     auto_publish_enabled,
     get_shifts_in_range,
@@ -78,6 +84,8 @@ class PlanEntry:
     department_id: int | None
     department_name: str | None
     employment_relationship_id: int | None = None
+    break_minutes: int | None = None
+    break_start_time: str | None = None
 
 
 @dataclass
@@ -121,6 +129,8 @@ def entries_from_week(monday, branch_id):
                 department_id=shift.department_id,
                 department_name=shift.department_name,
                 employment_relationship_id=shift.employment_relationship_id,
+                break_minutes=shift.break_minutes,
+                break_start_time=shift.break_start_time,
             )
         )
 
@@ -153,6 +163,8 @@ def entries_from_template(template_id):
             department_id=entry.department_id,
             department_name=department_name,
             employment_relationship_id=entry.employment_relationship_id,
+            break_minutes=entry.break_minutes,
+            break_start_time=entry.break_start_time,
         )
         for entry, first_name, last_name, department_name in rows
     ]
@@ -236,6 +248,46 @@ def _run_plan(entries, target_monday, commit):
                 continue
 
             with lock_employee_for_write(entry.employee_id):
+                employee = get_employee(entry.employee_id)
+                break_minutes = entry.break_minutes
+                if break_minutes is None:
+                    break_minutes = default_break_minutes(
+                        shift_date, entry.start_time, entry.end_time,
+                        employee.birth_date if employee is not None else None,
+                    )
+                break_start_time = entry.break_start_time
+                if break_minutes and not break_start_time:
+                    break_start_time = default_break_start_time(
+                        shift_date,
+                        entry.start_time,
+                        entry.end_time,
+                        break_minutes,
+                    )
+                if not break_minutes:
+                    break_start_time = None
+                else:
+                    try:
+                        shift_datetime_range(
+                            shift_date, entry.start_time, entry.end_time
+                        )
+                    except ValueError:
+                        pass  # validate_shift vráti chybu neplatného lokálneho času.
+                    else:
+                        try:
+                            shift_work_intervals(
+                                shift_date,
+                                entry.start_time,
+                                entry.end_time,
+                                break_minutes,
+                                break_start_time,
+                            )
+                        except ValueError:
+                            break_start_time = default_break_start_time(
+                                shift_date,
+                                entry.start_time,
+                                entry.end_time,
+                                break_minutes,
+                            )
                 errors = validate_shift(
                     entry.employee_id,
                     shift_date,
@@ -243,6 +295,8 @@ def _run_plan(entries, target_monday, commit):
                     entry.end_time,
                     department_id=entry.department_id,
                     employment_relationship_id=employment_relationship_id,
+                    break_minutes=break_minutes,
+                    break_start_time=break_start_time,
                 )
 
                 if errors:
@@ -258,6 +312,8 @@ def _run_plan(entries, target_monday, commit):
                         shift_date=shift_date,
                         start_time=entry.start_time,
                         end_time=entry.end_time,
+                        break_minutes=break_minutes,
+                        break_start_time=break_start_time,
                         shift_type=entry.shift_type,
                         department_id=entry.department_id,
                         created_at=datetime.now(timezone.utc).strftime(
@@ -349,6 +405,8 @@ def save_template_from_week(name, branch_id, source_monday):
                 shift_type=entry.shift_type,
                 department_id=entry.department_id,
                 employment_relationship_id=entry.employment_relationship_id,
+                break_minutes=entry.break_minutes,
+                break_start_time=entry.break_start_time,
             )
         )
 

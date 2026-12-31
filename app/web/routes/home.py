@@ -15,7 +15,8 @@ from app.services.employee_service import (
     get_employees,
 )
 from app.services.shift_service import (
-    get_shifts,
+    count_shifts,
+    get_upcoming_shifts,
 )
 
 from app.web.core import bp
@@ -31,12 +32,14 @@ def home():
     scope = _scope()
 
     employees = get_employees(scope)
-    shifts = get_shifts(scope)
+    shifts = get_upcoming_shifts(scope, limit=5)
+    shift_count = count_shifts(scope)
 
     return render_template(
         "dashboard.html",
         employees=employees,
         shifts=shifts,
+        shift_count=shift_count,
         branches=_accessible_branches(),
         selected_branch_id=_selected_branch_id(),
     )

@@ -192,6 +192,60 @@
 
         <div class="form-group">
 
+            <label for="break_minutes">
+                Prestávka (minúty)
+            </label>
+
+            <input
+                type="number"
+                id="break_minutes"
+                name="break_minutes"
+                min="0"
+                max="240"
+                step="5"
+                placeholder="Automaticky podľa dĺžky smeny"
+                value="{{ form.break_minutes.data if form.break_minutes.data is not none else '' }}"
+            >
+
+            <small>
+                Ak pole necháš prázdne, systém nastaví 30 minút pri zmene
+                dlhšej ako 6 hodín, pri mladistvom nad 4,5 hodiny. Prestávka
+                sa odpočíta z fondu a výkazu; môžeš upraviť jej dĺžku.
+            </small>
+
+            {% for error in form.break_minutes.errors %}
+                <span class="field-error">{{ error }}</span>
+            {% endfor %}
+
+        </div>
+
+        <div class="form-group">
+
+            <label for="break_start_time">
+                Začiatok prestávky
+            </label>
+
+            <input
+                type="time"
+                id="break_start_time"
+                name="break_start_time"
+                value="{{ form.break_start_time.data.strftime('%H:%M') if form.break_start_time.data else '' }}"
+            >
+
+            <small>
+                Ak čas nezadáš, systém prestávku umiestni do stredu smeny.
+                Pri nočných smenách sa tak správne rozdelia aj príplatkové hodiny.
+            </small>
+
+            {% for error in form.break_start_time.errors %}
+                <span class="field-error">{{ error }}</span>
+            {% endfor %}
+
+        </div>
+
+
+        <div class="form-group">
+
             <label for="shift_type">
                 Typ smeny
             </label>
@@ -261,7 +315,6 @@
 
 <script nonce="{{ csp_nonce() }}">
 const employmentRelationshipOptions = {{ employment_relationship_options|tojson }};
-
 function loadEmploymentRelationships(employeeId, selectedRelationshipId) {
     const select = document.getElementById("employment_relationship_id");
     const shiftDate = document.getElementById("shift_date").value;

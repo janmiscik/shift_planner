@@ -50,7 +50,7 @@
         </div>
 
         <div class="stat-number">
-            {{ shifts|length }}
+            {{ shift_count }}
         </div>
 
         <a href="/shifts" class="stat-link">
@@ -68,7 +68,7 @@
         <h2>Najbližšie smeny</h2>
 
         <p>
-            Prehľad posledných naplánovaných smien
+            Najbližších päť smien od dnešného dňa
         </p>
     </div>
 
@@ -94,7 +94,7 @@
 
             <tbody>
 
-                {% for shift in shifts[:5] %}
+                {% for shift in shifts %}
 
                     <tr>
 
@@ -129,7 +129,7 @@
         <div class="empty">
 
             <p>
-                Zatiaľ nemáš naplánované žiadne smeny.
+                Nie sú naplánované žiadne budúce smeny.
             </p>
 
             <a class="btn" href="/shifts/add">
