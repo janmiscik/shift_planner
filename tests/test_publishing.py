@@ -345,7 +345,7 @@ def test_manager_sees_status_in_list_and_calendar(pub_world):
     manager = login(pub_world, "mgr_a", "managerpass1")
     ids = pub_world.test_ids
 
-    html = manager.get("/shifts").get_data(as_text=True)
+    html = manager.get("/shifts?month=2026-09").get_data(as_text=True)
     assert "Koncept" in html and "Zverejnená" in html
 
     events = manager.get("/api/shifts?start=2026-09-01&end=2026-10-31").get_json()

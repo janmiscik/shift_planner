@@ -241,6 +241,7 @@ class EmployeeDepartment(db.Model):
 
 class Shift(db.Model):
     __tablename__ = "shifts"
+    __table_args__ = (db.Index("ix_shifts_shift_date", "shift_date"),)
 
     id = db.Column(db.Integer, primary_key=True)
     employee_id = db.Column(

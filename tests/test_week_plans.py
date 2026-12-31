@@ -512,9 +512,9 @@ def test_planning_pages_render(plan_world):
 
     for client in (admin, manager):
         for url in ("/shifts/copy-week", "/shifts/templates", "/shifts"):
-            assert client.get(url).status_code == 200, url
+            assert client.get(url + ("?month=2026-09" if url == "/shifts" else "")).status_code == 200, url
 
-    html = manager.get("/shifts").get_data(as_text=True)
+    html = manager.get("/shifts?month=2026-09").get_data(as_text=True)
     assert "/shifts/copy-week" in html and "/shifts/templates" in html
 
     # Zamestnanec s účtom bez funkcie manažéra stránky nevidí.

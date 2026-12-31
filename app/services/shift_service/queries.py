@@ -62,6 +62,53 @@ def get_shifts(branch_ids=None, published_only=False):
     return db.session.execute(query).all()
 
 
+def _shift_count_query(branch_ids=None, published_only=False):
+    query = (
+        select(func.count(Shift.id))
+        .select_from(Shift)
+        .join(Employee, Shift.employee_id == Employee.id)
+    )
+    if branch_ids is not None:
+        query = query.where(Employee.branch_id.in_(list(branch_ids)))
+    if published_only:
+        query = query.where(Shift.published == 1)
+    return query
+
+
+def get_shifts_page(
+    start_date, end_date, page=1, per_page=20, branch_ids=None,
+    published_only=False,
+):
+    """Vráti jednu stránku smien z intervalu ``[start_date, end_date)``.
+
+    Počet záznamov sa zisťuje samostatným COUNT dotazom; do Pythonu sa
+    načíta iba požadovaná stránka. ``page`` a ``per_page`` sú bezpečne
+    ohraničené, aby URL nemohla vyžiadať neobmedzený počet riadkov.
+    Návratová hodnota je dvojica ``(rows, total)``.
+    """
+    page = max(1, int(page or 1))
+    per_page = min(100, max(1, int(per_page or 20)))
+
+    count_query = _shift_count_query(branch_ids, published_only).where(
+        Shift.shift_date >= start_date, Shift.shift_date < end_date
+    )
+    total = db.session.execute(count_query).scalar_one() or 0
+
+    query = (
+        _shift_base_query()
+        .where(Shift.shift_date >= start_date, Shift.shift_date < end_date)
+        .order_by(Shift.shift_date, Shift.start_time, Shift.id)
+        .limit(per_page)
+        .offset((page - 1) * per_page)
+    )
+    if branch_ids is not None:
+        query = query.where(Employee.branch_id.in_(list(branch_ids)))
+    if published_only:
+        query = query.where(Shift.published == 1)
+
+    return db.session.execute(query).all(), total
+
+
 def get_shifts_in_range(
     start_date, end_date, branch_ids=None, published_only=False
 ):
@@ -170,8 +217,8 @@ def get_upcoming_shifts(branch_ids=None, from_date=None, limit=5):
     query = (
         _shift_base_query()
         .where(Shift.shift_date >= start_date)
-        .order_by(Shift.shift_date, Shift.start_time)
-        .limit(max(1, int(limit)))
+        .order_by(Shift.shift_date, Shift.start_time, Shift.id)
+        .limit(min(100, max(1, int(limit or 5))))
     )
     if branch_ids is not None:
         query = query.where(Employee.branch_id.in_(list(branch_ids)))

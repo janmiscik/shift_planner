@@ -189,7 +189,7 @@ def test_new_employee_goes_to_selected_branch(world):
 def test_manager_sees_only_own_branch(world):
     manager = login(world, "manager_a", "managerpass1")
 
-    shifts_html = manager.get("/shifts").get_data(as_text=True)
+    shifts_html = manager.get("/shifts?month=2026-09").get_data(as_text=True)
     assert "2026-09-21" in shifts_html
     assert "2026-09-22" not in shifts_html
 
@@ -205,10 +205,10 @@ def test_manager_with_two_branches_sees_both_and_can_filter(world):
     manager = login(world, "manager_ab", "managerpass1")
     ids = world.test_ids
 
-    html = manager.get("/shifts").get_data(as_text=True)
+    html = manager.get("/shifts?month=2026-09").get_data(as_text=True)
     assert "2026-09-21" in html and "2026-09-22" in html
 
-    html = manager.get(f"/shifts?branch_id={ids['b']}").get_data(as_text=True)
+    html = manager.get(f"/shifts?month=2026-09&branch_id={ids['b']}").get_data(as_text=True)
     assert "2026-09-22" in html
     assert "2026-09-21" not in html
 
@@ -218,7 +218,7 @@ def test_manager_cannot_select_foreign_branch_via_query_param(world):
     ids = world.test_ids
 
     # Cudzia pobočka sa ignoruje - vráti sa len vlastný rozsah.
-    html = manager.get(f"/shifts?branch_id={ids['b']}").get_data(as_text=True)
+    html = manager.get(f"/shifts?month=2026-09&branch_id={ids['b']}").get_data(as_text=True)
     assert "2026-09-22" not in html
     assert "2026-09-21" in html
 
@@ -436,7 +436,7 @@ def test_manager_cannot_modify_employees_or_departments(world):
     manager = login(world, "manager_a", "managerpass1")
     ids = world.test_ids
 
-    token = _csrf(manager.get("/shifts").get_data(as_text=True))
+    token = _csrf(manager.get("/shifts?month=2026-09").get_data(as_text=True))
 
     for url in (
         f"/employees/toggle/{ids['anna']}",
@@ -573,7 +573,7 @@ def test_admin_creates_manager_with_branches(world):
 
     # Nový manažér vidí len pobočku B.
     manager = login(world, "novy_manager", "novypass12")
-    html = manager.get("/shifts").get_data(as_text=True)
+    html = manager.get("/shifts?month=2026-09").get_data(as_text=True)
     assert "2026-09-22" in html
     assert "2026-09-21" not in html
 
@@ -681,7 +681,7 @@ def test_admin_gives_employee_account_manager_function(world):
 
     # Pred prideleniem pracovník plánovať nesmie.
     worker = login(world, "emp_a", "emppass12")
-    assert worker.get("/shifts").status_code == 403
+    assert worker.get("/shifts?month=2026-09").status_code == 403
 
     response = _set_manager_function(admin, ids["anna"], True, [ids["a"]])
     assert response.status_code == 302
@@ -694,7 +694,7 @@ def test_admin_gives_employee_account_manager_function(world):
 
     # Ten istý účet: plánuje v pobočke A ...
     worker = login(world, "emp_a", "emppass12")
-    html = worker.get("/shifts").get_data(as_text=True)
+    html = worker.get("/shifts?month=2026-09").get_data(as_text=True)
     assert "2026-09-21" in html
     assert "2026-09-22" not in html
 
@@ -736,7 +736,7 @@ def test_admin_can_take_manager_function_back(world):
 
     worker = login(world, "emp_a", "emppass12")
 
-    assert worker.get("/shifts").status_code == 403
+    assert worker.get("/shifts?month=2026-09").status_code == 403
     assert worker.get("/my-schedule").status_code == 200
 
     with world.app_context():
@@ -782,7 +782,7 @@ def test_only_admin_can_assign_manager_function(world):
     manager = login(world, "manager_a", "managerpass1")
     ids = world.test_ids
 
-    token = _csrf(manager.get("/shifts").get_data(as_text=True))
+    token = _csrf(manager.get("/shifts?month=2026-09").get_data(as_text=True))
     response = manager.post(
         f"/employees/{ids['anna']}/manager",
         data={
@@ -824,7 +824,7 @@ def test_user_can_change_own_password(world):
     )
     assert response.status_code == 302
 
-    login(world, "manager_a", "novyheslo1").get("/shifts")
+    login(world, "manager_a", "novyheslo1").get("/shifts?month=2026-09")
 
     client = world.test_client()
     token = _csrf(client.get("/login").get_data(as_text=True))

@@ -1,6 +1,8 @@
 """Smeny: zoznam, exporty, pridanie, úprava a zmazanie."""
 
-from datetime import date, time
+from datetime import date, time, timedelta
+from urllib.parse import urlencode
+
 from flask import (
     flash,
     redirect,
@@ -35,6 +37,7 @@ from app.services.shift_service import (
     delete_shift,
     get_shift,
     get_shifts,
+    get_shifts_page,
     update_shift,
     validate_shift,
 )
@@ -79,21 +82,91 @@ def _warn_about_availability(employee_id, shift_date, start_time, end_time):
         flash(warning_text(conflicts), "warning")
 
 
+def _month_period(raw_month):
+    """Vráti bezpečný prvý a posledný deň mesiaca; predvolene aktuálny."""
+    today = date.today()
+    try:
+        year_text, month_text = (raw_month or "").split("-", 1)
+        year, month = int(year_text), int(month_text)
+        if not 2000 <= year <= 2100 or not 1 <= month <= 12:
+            raise ValueError
+        first = date(year, month, 1)
+    except (TypeError, ValueError):
+        first = today.replace(day=1)
+
+    if first.month == 12:
+        next_month = date(first.year + 1, 1, 1)
+    else:
+        next_month = date(first.year, first.month + 1, 1)
+    return first, next_month
+
+
+def _month_label(value):
+    return value.strftime("%Y-%m")
+
+
 @bp.route("/shifts")
 def shifts_page():
     scope = _scope()
+    selected_branch_id = _selected_branch_id()
+    month_start, month_end = _month_period(request.args.get("month"))
+    month = _month_label(month_start)
+    page = max(1, request.args.get("page", 1, type=int) or 1)
+    page_size = 20
 
-    shifts = get_shifts(scope)
+    shifts, total_shifts = get_shifts_page(
+        month_start.isoformat(), month_end.isoformat(),
+        page=page, per_page=page_size, branch_ids=scope,
+    )
+    page_count = max(1, (total_shifts + page_size - 1) // page_size)
+    page = min(page, page_count)
+    if page > 1 and not shifts:
+        shifts, total_shifts = get_shifts_page(
+            month_start.isoformat(), month_end.isoformat(),
+            page=page, per_page=page_size, branch_ids=scope,
+        )
+
+    previous_month = (
+        date(month_start.year - 1, 12, 1)
+        if month_start.month == 1
+        else date(month_start.year, month_start.month - 1, 1)
+    )
+    next_month = (
+        date(month_start.year + 1, 1, 1)
+        if month_start.month == 12
+        else date(month_start.year, month_start.month + 1, 1)
+    )
+    query_values = {"month": month}
+    if selected_branch_id is not None:
+        query_values["branch_id"] = selected_branch_id
+    pagination_query = urlencode(query_values)
+
+    first_item = (page - 1) * page_size + 1 if total_shifts else 0
+    last_item = min(page * page_size, total_shifts)
 
     return render_template(
         "shifts.html",
         shifts=shifts,
-        draft_ids=get_draft_shift_ids(branch_ids=scope),
+        draft_ids=get_draft_shift_ids(
+            start_date=month_start.isoformat(),
+            end_date=(month_end - timedelta(days=1)).isoformat(),
+            branch_ids=scope,
+        ),
         availability_conflicts=conflicts_for_shifts(
             shifts, from_date=date.today().isoformat()
         ),
         branches=_accessible_branches(),
-        selected_branch_id=_selected_branch_id(),
+        selected_branch_id=selected_branch_id,
+        branch_filter_hidden={"month": month},
+        month=month,
+        previous_month=_month_label(previous_month),
+        next_month=_month_label(next_month),
+        page=page,
+        page_count=page_count,
+        total_shifts=total_shifts,
+        first_item=first_item,
+        last_item=last_item,
+        pagination_query=pagination_query,
     )
 
 

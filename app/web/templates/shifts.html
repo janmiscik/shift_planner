@@ -52,6 +52,36 @@
 
 {% include "_branch_filter.html" %}
 
+<div class="card" style="margin-bottom: 16px;">
+    <div class="actions" style="align-items: end; justify-content: space-between; flex-wrap: wrap;">
+        <a
+            class="btn btn-secondary btn-small"
+            href="/shifts?month={{ previous_month }}{% if selected_branch_id %}&branch_id={{ selected_branch_id }}{% endif %}"
+        >← Predchádzajúci mesiac</a>
+
+        <form method="GET" action="/shifts" class="actions" style="align-items: end;">
+            {% if selected_branch_id %}
+                <input type="hidden" name="branch_id" value="{{ selected_branch_id }}">
+            {% endif %}
+            <label for="shift-month">Obdobie</label>
+            <input id="shift-month" type="month" name="month" value="{{ month }}">
+            <button type="submit" class="btn btn-small">Zobraziť</button>
+        </form>
+
+        <a
+            class="btn btn-secondary btn-small"
+            href="/shifts?month={{ next_month }}{% if selected_branch_id %}&branch_id={{ selected_branch_id }}{% endif %}"
+        >Nasledujúci mesiac →</a>
+    </div>
+    <p class="muted" style="margin: 12px 0 0;">
+        {% if total_shifts %}
+            Zobrazené {{ first_item }}–{{ last_item }} z {{ total_shifts }} smien v tomto mesiaci.
+        {% else %}
+            V tomto mesiaci nie sú naplánované žiadne smeny.
+        {% endif %}
+    </p>
+</div>
+
 <div class="card">
 
     {% if shifts %}
@@ -215,5 +245,27 @@
     {% endif %}
 
 </div>
+
+{% if page_count > 1 %}
+    <nav
+        class="actions"
+        aria-label="Stránkovanie smien"
+        style="justify-content: center; margin-top: 16px;"
+    >
+        {% if page > 1 %}
+            <a
+                class="btn btn-secondary btn-small"
+                href="/shifts?{{ pagination_query }}&page={{ page - 1 }}"
+            >← Predchádzajúca</a>
+        {% endif %}
+        <span class="muted">Strana {{ page }} z {{ page_count }}</span>
+        {% if page < page_count %}
+            <a
+                class="btn btn-secondary btn-small"
+                href="/shifts?{{ pagination_query }}&page={{ page + 1 }}"
+            >Ďalšia →</a>
+        {% endif %}
+    </nav>
+{% endif %}
 
 {% endblock %}

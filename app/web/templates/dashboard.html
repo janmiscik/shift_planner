@@ -46,7 +46,7 @@
     <div class="stat-card">
 
         <div class="stat-title">
-            Naplánované smeny
+            Smeny celkom
         </div>
 
         <div class="stat-number">
@@ -77,7 +77,7 @@
 
 <div class="card">
 
-    {% if shifts %}
+    {% if upcoming_shifts %}
 
         <table>
 
@@ -94,7 +94,7 @@
 
             <tbody>
 
-                {% for shift in shifts %}
+                {% for shift in upcoming_shifts %}
 
                     <tr>
 

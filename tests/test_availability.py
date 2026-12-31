@@ -460,7 +460,7 @@ def test_shift_list_marks_conflicting_future_shifts(aw):
     make(aw, weekday=0, note="škola")
     manager = login(aw, "mgr_a", "managerpass1")
 
-    html = manager.get("/shifts").get_data(as_text=True)
+    html = manager.get(f"/shifts?month={MON:%Y-%m}").get_data(as_text=True)
 
     assert html.count("⚠ Zamestnanec v tom čase nemôže") == 1      # len pondelok, nie utorok
     assert "Každý pondelok celý deň - škola" in html
