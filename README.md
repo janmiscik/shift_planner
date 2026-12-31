@@ -33,6 +33,8 @@ Webová aplikácia (Flask) na plánovanie pracovných zmien zamestnancov.
 
 ## Inštalácia
 
+Požiadavka: **Python 3.11 alebo novší**.
+
 1. Vytvor a aktivuj virtuálne prostredie:
 
    ```powershell
@@ -43,7 +45,7 @@ Webová aplikácia (Flask) na plánovanie pracovných zmien zamestnancov.
 2. Nainštaluj závislosti:
 
    ```powershell
-   pip install -r requirements.txt
+   pip install -r requirements-dev.txt
    ```
 
 3. Priprav databázu (spustí všetky migrácie):
@@ -418,8 +420,12 @@ python manage.py runserver
 
 ## Testy
 
+Vývojové a testovacie závislosti (vrátane runtime balíkov) sú v `requirements-dev.txt`.
+Ak ešte nie sú nainštalované, spusti:
+
 ```powershell
-pytest
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
 ```
 
 ## Štruktúra projektu

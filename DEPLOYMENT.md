@@ -14,7 +14,7 @@ prehliadač (pobočka) --HTTPS--> Caddy (443) --> waitress (127.0.0.1:8000) --> 
 - **Caddy** - reverzný proxy, ktorý zabezpečí HTTPS (certifikát si
   vybaví a obnoví sám).
 
-Potrebuješ: server (Linux alebo Windows), doménu s A záznamom na jeho IP
+Potrebuješ: **Python 3.11 alebo novší**, server (Linux alebo Windows), doménu s A záznamom na jeho IP
 a otvorené porty 80 a 443.
 
 > Poznámka: postup s PostgreSQL, importom dát, `manage.py serve`,
@@ -352,10 +352,12 @@ alebo admin reštartuje appku / resetuje heslo.
 
 ## Testovanie proti PostgreSQL (pre vývoj)
 
-Celú sadu testov vieš spustiť aj nad PostgreSQL - použi **prázdnu
-testovaciu databázu** (pred každým testom sa v nej zmaže všetko!):
+Celú sadu testov vieš spustiť aj nad PostgreSQL - najprv nainštaluj
+`requirements-dev.txt` a použi **prázdnu testovaciu databázu** (pred každým
+testom sa v nej zmaže všetko!):
 
 ```powershell
 $env:TEST_DATABASE_URL = "postgresql://planner:heslo@localhost:5432/shift_planner_test"
+python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```

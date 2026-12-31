@@ -26,7 +26,7 @@ jobs:
           cache: pip
 
       - name: Inštalácia závislostí
-        run: pip install -r requirements.txt
+        run: pip install -r requirements-dev.txt
 
       - name: Testy
         run: python -m pytest -q
@@ -69,7 +69,7 @@ jobs:
           sudo apt-get install -y postgresql-client
 
       - name: Inštalácia závislostí
-        run: pip install -r requirements.txt
+        run: pip install -r requirements-dev.txt
 
       - name: Testy proti PostgreSQL
         run: python -m pytest -q
