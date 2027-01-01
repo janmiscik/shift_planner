@@ -9,10 +9,10 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.extensions import db
 from app.orm_models import (
-    Branch,
     ROLE_ADMIN,
     ROLE_EMPLOYEE,
     ROLE_MANAGER,
+    Branch,
     User,
 )
 

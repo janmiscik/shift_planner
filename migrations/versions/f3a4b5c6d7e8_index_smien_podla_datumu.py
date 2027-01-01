@@ -6,7 +6,6 @@ Create Date: 2026-12-31
 """
 from alembic import op
 
-
 revision = "f3a4b5c6d7e8"
 down_revision = "e2f3a4b5c6d7"
 branch_labels = None

@@ -111,7 +111,7 @@ def test_backup_is_consistent_while_another_connection_is_writing(db):
                 conn.execute("INSERT INTO pairs VALUES (?, 'a')", (pair,))
                 conn.execute("INSERT INTO pairs VALUES (?, 'b')", (pair,))
                 conn.commit()
-        except Exception as error:   # pragma: no cover
+        except sqlite3.Error as error:   # pragma: no cover
             errors.append(error)
         finally:
             conn.close()
@@ -266,7 +266,7 @@ def db_with_backup(db):
     ],
 )
 def test_restore_rejects_path_like_and_invalid_names(db_with_backup, name):
-    db, backup = db_with_backup
+    db, _ = db_with_backup
     before = [p.name for p, _, _ in list_backups(db)]
 
     with pytest.raises(BackupError):

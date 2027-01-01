@@ -1,6 +1,7 @@
 """Kalendár, jeho exporty a JSON API pre formuláre a FullCalendar."""
 
 from datetime import date
+
 from flask import (
     jsonify,
     render_template,
@@ -10,23 +11,36 @@ from flask import (
 from flask_login import (
     current_user,
 )
+
 from app.orm_models import ROLE_EMPLOYEE
-from app.services.publish_service import (
-    get_draft_shift_ids,
+from app.services.availability_service import (
+    conflicts_for_shifts,
+    shift_conflicts,
+    warning_text,
 )
-from app.services.employee_service import (
-    get_employees,
+from app.services.calendar_service import (
+    build_calendar_days,
+    month_bounds,
+    shifts_to_fullcalendar_events,
 )
+from app.services.capacity_service import get_understaffed_shifts
+from app.services.concurrency import lock_employee_for_write
 from app.services.department_service import (
     get_departments,
 )
 from app.services.employee_department_service import (
     get_employee_departments,
 )
-from app.services.shift_service.timing import (
-    default_break_start_time,
-    shift_datetime_range,
-    shift_work_intervals,
+from app.services.employee_service import (
+    get_employees,
+)
+from app.services.export_service import (
+    build_shifts_ics,
+    build_shifts_pdf,
+    build_shifts_workbook,
+)
+from app.services.publish_service import (
+    get_draft_shift_ids,
 )
 from app.services.shift_service import (
     filter_shifts_by_department,
@@ -35,24 +49,11 @@ from app.services.shift_service import (
     move_shift,
     validate_shift,
 )
-from app.services.calendar_service import (
-    build_calendar_days,
-    month_bounds,
-    shifts_to_fullcalendar_events,
+from app.services.shift_service.timing import (
+    default_break_start_time,
+    shift_datetime_range,
+    shift_work_intervals,
 )
-from app.services.export_service import (
-    build_shifts_ics,
-    build_shifts_pdf,
-    build_shifts_workbook,
-)
-from app.services.capacity_service import get_understaffed_shifts
-from app.services.concurrency import lock_employee_for_write
-from app.services.availability_service import (
-    conflicts_for_shifts,
-    shift_conflicts,
-    warning_text,
-)
-
 from app.web.core import bp
 from app.web.helpers import (
     _accessible_branches,
@@ -60,7 +61,6 @@ from app.web.helpers import (
     _scope,
     _selected_branch_id,
 )
-
 
 # ---------------------------------------------------------------------
 # Kalendár

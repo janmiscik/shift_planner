@@ -63,7 +63,7 @@ def run_send_test_email(address):
             "Skúšobný e-mail - Shift Planner",
             "Ak čítaš túto správu, e-mailové upozornenia fungujú.\n\n-- Shift Planner",
         )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - CLI musí zobraziť aj neočakávanú chybu SMTP.
         print(f"Odoslanie zlyhalo: {exc}")
         sys.exit(1)
 

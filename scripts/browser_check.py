@@ -1,16 +1,21 @@
 """Kontrola appky v skutočnom prehliadači (Playwright): téma, presunuté handlery, CSP.
 Spustenie z koreňa projektu: PYTHONPATH=. python scripts/browser_check.py
 Potrebuje: pip install playwright && playwright install chromium"""
-import os, tempfile, threading, time, datetime
+import datetime
+import os
+import tempfile
+import threading
+
 os.environ["RATE_LIMIT_DISABLED"]="1"
-from werkzeug.serving import make_server
 from flask_migrate import upgrade
-from app.web.app import create_app
+from werkzeug.serving import make_server
+
 from app.services.auth_service import create_admin
-from app.services.employee_service import add_employee
 from app.services.department_service import add_department
 from app.services.employee_department_service import add_employee_department
+from app.services.employee_service import add_employee
 from app.services.shift_service import add_shift
+from app.web.app import create_app
 
 d=tempfile.mkdtemp()
 app=create_app(database_path=os.path.join(d,"t.db"))
@@ -27,6 +32,7 @@ srv=make_server("127.0.0.1",5055,app,threaded=True)
 threading.Thread(target=srv.serve_forever,daemon=True).start()
 
 from playwright.sync_api import sync_playwright
+
 problems=[]; results=[]
 with sync_playwright() as p:
     b=p.chromium.launch(); ctx=b.new_context(); page=ctx.new_page()
@@ -93,7 +99,7 @@ with sync_playwright() as p:
 
     # kalendár (cdnjs nedostupný v sandboxe -> iba kontrola CSP hlavičky + nonce skriptu)
     resp=page.goto(B+"/calendar")
-    results.append(("calendar CSP script-src",[x for x in resp.headers["content-security-policy"].split("; ") if x.startswith("script-src")][0][:120]))
+    results.append(("calendar CSP script-src",next(x for x in resp.headers["content-security-policy"].split("; ") if x.startswith("script-src"))[:120]))
     b.close()
 srv.shutdown()
 for r in results: print(r)

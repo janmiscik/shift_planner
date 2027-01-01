@@ -2,26 +2,26 @@
 
 from datetime import date
 from urllib.parse import urlencode
+
 from flask import (
     Response,
     render_template,
     request,
     send_file,
 )
+
 from app.services.report_service import (
     ABSENCE_COLUMNS,
     build_hours_csv,
     build_hours_report,
     build_hours_workbook,
 )
-
 from app.web.core import bp
 from app.web.helpers import (
     _accessible_branches,
     _scope,
     _selected_branch_id,
 )
-
 
 # ---------------------------------------------------------------------
 # Mesačný prehľad hodín (podklad pre mzdy)

@@ -6,6 +6,7 @@ pre nich automaticky neprístupná, kým ju sem niekto výslovne nepridá.
 """
 
 import os
+
 from flask import (
     redirect,
     render_template,
@@ -15,27 +16,26 @@ from flask import (
 from flask_login import (
     current_user,
 )
+
 from app.extensions import login_manager
 from app.orm_models import ROLE_ADMIN, ROLE_EMPLOYEE, ROLE_MANAGER
-from app.services.leave_request_service import (
-    pending_count as pending_leave_request_count,
-)
-from app.services.shift_swap_service import (
-    incoming_count as incoming_swap_count,
-    pending_manager_count as pending_swap_manager_count,
-)
 from app.services.access_service import (
     accessible_branch_ids,
 )
 from app.services.auth_service import (
     get_user_by_session_id,
 )
+from app.services.leave_request_service import (
+    pending_count as pending_leave_request_count,
+)
 from app.services.shift_service import (
     auto_publish_enabled,
 )
-
+from app.services.shift_swap_service import incoming_count as incoming_swap_count
+from app.services.shift_swap_service import (
+    pending_manager_count as pending_swap_manager_count,
+)
 from app.web.core import bp
-
 
 # Routy dostupné bez prihlásenia (len prihlasovacia stránka a
 # statické súbory).

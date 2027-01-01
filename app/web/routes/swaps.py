@@ -26,7 +26,6 @@ from app.web.helpers import (
     _selected_branch_id,
 )
 
-
 # ---------------------------------------------------------------------
 # Zamestnanec
 # ---------------------------------------------------------------------
@@ -42,7 +41,7 @@ def my_swaps_page():
         return redirect("/")
 
     if request.method == "POST":
-        swap_id, error = create_swap(
+        _, error = create_swap(
             employee_id,
             request.form.get("colleague_id", type=int),
             request.form.get("shift_id", type=int),

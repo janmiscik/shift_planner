@@ -111,9 +111,9 @@ def test_csp_header_present(app):
 def test_csp_blocks_inline_scripts_without_nonce(app):
     client = login(app, "admin")
     csp = client.get("/shifts/add").headers["Content-Security-Policy"]
-    script_src = [
+    script_src = next(
         part for part in csp.split("; ") if part.startswith("script-src")
-    ][0]
+    )
 
     assert "'unsafe-inline'" not in script_src
     assert "'nonce-" in script_src
@@ -145,7 +145,7 @@ def test_templates_have_no_inline_event_handlers():
     import re
 
     templates = pathlib.Path("app/web/templates")
-    pattern = re.compile(r"\son(?:change|submit|click|input|load|focus|blur)\s*=", re.I)
+    pattern = re.compile(r"\son(?:change|submit|click|input|load|focus|blur)\s*=", re.IGNORECASE)
 
     offenders = [
         path.name
@@ -231,4 +231,4 @@ def test_test_email_error_hides_details(app, monkeypatch):
     )
 
     assert b"tajny-server" not in response.data
-    assert "Odoslanie zlyhalo".encode() in response.data
+    assert b"Odoslanie zlyhalo" in response.data

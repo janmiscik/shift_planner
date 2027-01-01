@@ -8,14 +8,14 @@ from sqlalchemy import select
 from app.extensions import db
 from app.orm_models import Department, Shift
 from app.services.shift_service.timing import (
+    default_break_minutes,
+    default_break_start_time,
+    has_night_work,
+    max_work_minutes_in_any_24h,
     shift_datetime_range,
     shift_duration_hours,
     shift_gross_hours,
     shift_work_intervals,
-    max_work_minutes_in_any_24h,
-    has_night_work,
-    default_break_minutes,
-    default_break_start_time,
     week_bounds,
 )
 
@@ -23,18 +23,18 @@ from app.services.shift_service.timing import (
 # Zákonník práce (§ 92) stanovuje spravidla 12 hodín nepretržitého
 # denného odpočinku; zákonné výnimky majú vlastné podmienky a náhradný
 # odpočinok. Konfigurácia je technická kontrola, nie povolenie obísť zákon.
-MIN_REST_HOURS = float(os.environ.get("MIN_REST_HOURS", 12))
+MIN_REST_HOURS = float(os.environ.get("MIN_REST_HOURS", "12"))
 
 # Historická technická poistka, nie úplný právny model priemerovania
 # pracovného času. Hodnota je konfigurovateľná; nejde o pevný zákonný
 # limit každého kalendárneho týždňa.
 MAX_WEEKLY_HOURS_WITH_OVERTIME = float(
-    os.environ.get("MAX_WEEKLY_HOURS_WITH_OVERTIME", 48)
+    os.environ.get("MAX_WEEKLY_HOURS_WITH_OVERTIME", "48")
 )
 
 # Konfigurovateľná technická poistka. Nie je univerzálnym právnym
 # limitom všetkých pracovných režimov.
-MAX_SHIFT_HOURS = float(os.environ.get("MAX_SHIFT_HOURS", 12))
+MAX_SHIFT_HOURS = float(os.environ.get("MAX_SHIFT_HOURS", "12"))
 
 
 def has_shift_collision(
@@ -368,12 +368,12 @@ def validate_shift(
     Prázdny zoznam znamená, že smenu je možné uložiť.
     """
 
-    from app.services.employee_service import get_employee
+    from app.services.absence_service import get_employee_absence_on_date
     from app.services.employee_department_service import (
         get_employee_department_ids,
         get_employee_department_weekly_hours,
     )
-    from app.services.absence_service import get_employee_absence_on_date
+    from app.services.employee_service import get_employee
 
     errors = []
     employee = get_employee(employee_id)

@@ -4,10 +4,10 @@ import pytest
 
 from app.services.shift_service.timing import (
     default_break_minutes,
-    shift_duration_hours,
-    shift_work_intervals,
-    shift_gross_hours,
     shift_datetime_range,
+    shift_duration_hours,
+    shift_gross_hours,
+    shift_work_intervals,
 )
 
 
@@ -71,7 +71,9 @@ def test_dashboard_upcoming_shifts_are_filtered_and_limited(tmp_path):
     from app.services.branch_service import get_default_branch_id
     from app.services.employee_service import add_employee
     from app.services.shift_service import (
-        add_shift, count_shifts, get_upcoming_shifts,
+        add_shift,
+        count_shifts,
+        get_upcoming_shifts,
     )
     from app.web.app import create_app
 

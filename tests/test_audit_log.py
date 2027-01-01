@@ -1,7 +1,7 @@
 """Testy audit logu (kto, kedy a čo zmenil)."""
 
 import re
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
@@ -464,8 +464,8 @@ def test_changes_outside_the_web_are_logged_as_system(aw):
 def test_a_failing_audit_never_breaks_the_operation(aw, monkeypatch, caplog):
     import logging
 
-    from app.orm_models import Shift
     import app.services.audit_service as audit
+    from app.orm_models import Shift
 
     def broken(session, obj, op):
         raise RuntimeError("chyba v popise")
@@ -675,8 +675,8 @@ def test_prune_removes_only_old_entries(aw):
     from app.orm_models import AuditLog
     from app.services.audit_service import prune_older_than
 
-    old = (datetime.now(timezone.utc) - timedelta(days=100)).strftime("%Y-%m-%d %H:%M:%S")
-    recent = (datetime.now(timezone.utc) - timedelta(days=5)).strftime("%Y-%m-%d %H:%M:%S")
+    old = (datetime.now(UTC) - timedelta(days=100)).strftime("%Y-%m-%d %H:%M:%S")
+    recent = (datetime.now(UTC) - timedelta(days=5)).strftime("%Y-%m-%d %H:%M:%S")
 
     with aw.app_context():
         db.session.add_all([

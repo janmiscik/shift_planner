@@ -178,7 +178,7 @@ def test_new_employee_goes_to_selected_branch(world):
     assert response.status_code == 302
 
     with world.app_context():
-        cyril = [e for e in get_employees() if e[1] == "Cyril"][0]
+        cyril = next(e for e in get_employees() if e[1] == "Cyril")
         assert cyril[6] == ids["b"]
 
 
@@ -345,8 +345,9 @@ def test_manager_cannot_touch_foreign_absence_or_employee_data(world):
 
 
 def test_manager_exports_contain_only_own_branch(world):
-    from openpyxl import load_workbook
     from io import BytesIO
+
+    from openpyxl import load_workbook
 
     manager = login(world, "manager_a", "managerpass1")
 
@@ -442,7 +443,7 @@ def test_manager_cannot_modify_employees_or_departments(world):
         f"/employees/toggle/{ids['anna']}",
         f"/departments/toggle/{ids['dep_a']}",
         f"/employees/edit/{ids['anna']}",
-        f"/users/delete/1",
+        "/users/delete/1",
     ):
         response = manager.post(url, data={"csrf_token": token})
         assert response.status_code == 403, url
@@ -748,8 +749,8 @@ def test_admin_can_take_manager_function_back(world):
 
 
 def test_manager_function_requires_branch_and_account(world):
-    from app.services.employee_service import add_employee
     from app.services.auth_service import get_user_by_username
+    from app.services.employee_service import add_employee
 
     admin = login(world, "admin", "adminpass1")
     ids = world.test_ids

@@ -14,7 +14,7 @@ koliduje aj s pravidlom "každú sobotu do 08:00".
 """
 
 import re
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import select
 
@@ -37,7 +37,7 @@ _TIME_PATTERN = re.compile(r"^(\d{1,2}):(\d{2})$")
 
 
 def _now():
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    return datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
 
 
 def _parse_date(value):
@@ -301,16 +301,12 @@ def _shift_interval(shift_date, start_time, end_time):
 
 def _rule_applies_on(rule, day):
     if rule.weekday is not None:
-        if day.weekday() != rule.weekday:
-            return False
-
-        if rule.date_from and day.isoformat() < rule.date_from:
-            return False
-
-        if rule.date_to and day.isoformat() > rule.date_to:
-            return False
-
-        return True
+        day_iso = day.isoformat()
+        return (
+            day.weekday() == rule.weekday
+            and (not rule.date_from or day_iso >= rule.date_from)
+            and (not rule.date_to or day_iso <= rule.date_to)
+        )
 
     return rule.date_from <= day.isoformat() <= rule.date_to
 

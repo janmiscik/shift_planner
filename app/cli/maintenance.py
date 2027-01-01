@@ -32,8 +32,8 @@ def run_audit_prune(days_text):
 def cleanup_duplicates():
     """Zmaže presne identické duplicitné smeny (``cleanup-duplicates``)."""
 
-    from app.web.app import create_app
     from app.services.shift_service import remove_duplicate_shifts
+    from app.web.app import create_app
 
     app = create_app()
 
@@ -50,8 +50,8 @@ def cleanup_duplicates():
 def find_overlaps():
     """Vypíše prekrývajúce sa smeny, nič nemaže (``find-overlaps``)."""
 
-    from app.web.app import create_app
     from app.services.shift_service import find_overlapping_shifts
+    from app.web.app import create_app
 
     app = create_app()
 
@@ -81,8 +81,8 @@ def find_overlaps():
 def backfill_departments():
     """Doplní oddelenie do starších smien (``backfill-departments``)."""
 
-    from app.web.app import create_app
     from app.services.shift_service import backfill_shift_departments
+    from app.web.app import create_app
 
     app = create_app()
 

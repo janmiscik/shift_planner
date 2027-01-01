@@ -455,6 +455,7 @@ def verify_postgres_dump(path):
     if pg_restore is not None:
         result = subprocess.run(
             [pg_restore, "--list", str(path)],
+            check=False,
             capture_output=True,
             text=True,
         )
@@ -516,6 +517,7 @@ def create_postgres_backup(database_uri, label=None, backups_dir=None):
     result = subprocess.run(
         command,
         env=environment,
+        check=False,
         capture_output=True,
         text=True,
     )

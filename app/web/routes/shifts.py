@@ -13,13 +13,17 @@ from flask import (
 from flask_login import (
     current_user,
 )
-from app.services.publish_service import (
-    get_draft_shift_ids,
-)
+
 from app.services.access_service import (
     accessible_branch_ids,
     shift_branch_id,
 )
+from app.services.availability_service import (
+    conflicts_for_shifts,
+    shift_conflicts,
+    warning_text,
+)
+from app.services.concurrency import lock_employee_for_write
 from app.services.employee_service import (
     get_employee,
     get_employees,
@@ -29,8 +33,13 @@ from app.services.employment_service import (
     get_default_employment_relationship,
     get_employee_employment_relationships,
 )
-from app.services.shift_service.timing import (
-    default_break_minutes, default_break_start_time,
+from app.services.export_service import (
+    build_shifts_ics,
+    build_shifts_pdf,
+    build_shifts_workbook,
+)
+from app.services.publish_service import (
+    get_draft_shift_ids,
 )
 from app.services.shift_service import (
     add_shift,
@@ -41,22 +50,14 @@ from app.services.shift_service import (
     update_shift,
     validate_shift,
 )
-from app.services.export_service import (
-    build_shifts_ics,
-    build_shifts_pdf,
-    build_shifts_workbook,
+from app.services.shift_service.timing import (
+    default_break_minutes,
+    default_break_start_time,
 )
+from app.web.core import bp
 from app.web.forms import (
     ShiftForm,
 )
-
-from app.services.availability_service import (
-    conflicts_for_shifts,
-    shift_conflicts,
-    warning_text,
-)
-from app.services.concurrency import lock_employee_for_write
-from app.web.core import bp
 from app.web.helpers import (
     _accessible_branches,
     _active_department_choices,
@@ -66,7 +67,6 @@ from app.web.helpers import (
     _scope,
     _selected_branch_id,
 )
-
 
 # ---------------------------------------------------------------------
 # Smeny

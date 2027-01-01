@@ -1,6 +1,7 @@
 """Žiadosti o voľno (podanie zamestnancom, schválenie manažérom)."""
 
 from datetime import date
+
 from flask import (
     flash,
     redirect,
@@ -10,30 +11,29 @@ from flask import (
 from flask_login import (
     current_user,
 )
+
 from app.services.leave_request_service import (
     STATUS_LABELS,
     STATUS_PENDING,
-    approve_request as approve_leave_request,
-    cancel_request as cancel_leave_request,
     conflicting_shift_count,
     create_request,
     day_count,
-    get_request as get_leave_request,
-    get_requests as get_leave_requests,
-    reject_request as reject_leave_request,
 )
+from app.services.leave_request_service import approve_request as approve_leave_request
+from app.services.leave_request_service import cancel_request as cancel_leave_request
+from app.services.leave_request_service import get_request as get_leave_request
+from app.services.leave_request_service import get_requests as get_leave_requests
+from app.services.leave_request_service import reject_request as reject_leave_request
+from app.web.core import bp
 from app.web.forms import (
     LeaveRequestForm,
 )
-
-from app.web.core import bp
 from app.web.helpers import (
     _accessible_branches,
     _branch_in_access,
     _scope,
     _selected_branch_id,
 )
-
 
 # ---------------------------------------------------------------------
 # Žiadosti o voľno
@@ -56,7 +56,7 @@ def my_requests_page():
         form.absence_type.errors = ["Vyber druh voľna zo zoznamu."]
 
     if is_valid:
-        request_id, error = create_request(
+        _, error = create_request(
             current_user.employee_id,
             form.absence_type.data,
             form.start_date.data.isoformat(),

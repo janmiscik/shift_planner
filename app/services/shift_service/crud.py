@@ -1,8 +1,7 @@
 """Vytváranie, úprava, presun a mazanie smien."""
 
 import os
-from datetime import datetime, timezone
-
+from datetime import UTC, datetime
 
 from app.extensions import db
 from app.orm_models import Shift
@@ -73,7 +72,7 @@ def add_shift(
         break_start_time=break_start_time or None,
         shift_type=shift_type,
         department_id=department_id or None,
-        created_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+        created_at=datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S"),
         published=1 if published else 0,
     )
 

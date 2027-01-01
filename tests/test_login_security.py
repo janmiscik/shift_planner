@@ -307,7 +307,7 @@ def test_failed_login_does_not_log_in(secured_app):
 # ---------------------------------------------------------------------
 
 def test_authenticate_checks_a_hash_even_for_unknown_user(secured_app, monkeypatch):
-    import app.services.auth_service as auth_service
+    from app.services import auth_service
 
     calls = []
     real_check = auth_service.check_password_hash

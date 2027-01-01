@@ -7,7 +7,11 @@ import re
 
 import pytest
 
-from app.services.department_service import add_department, get_department, get_departments
+from app.services.department_service import (
+    add_department,
+    get_department,
+    get_departments,
+)
 from app.services.employee_service import get_employee, get_employees
 from app.web.app import create_app
 

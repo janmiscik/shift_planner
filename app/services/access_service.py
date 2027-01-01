@@ -12,12 +12,12 @@ from sqlalchemy import select
 
 from app.extensions import db
 from app.orm_models import (
-    Absence,
-    Department,
-    Employee,
     ROLE_ADMIN,
     ROLE_EMPLOYEE,
     ROLE_MANAGER,
+    Absence,
+    Department,
+    Employee,
     Shift,
 )
 

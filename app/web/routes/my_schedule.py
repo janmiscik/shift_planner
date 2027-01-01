@@ -8,21 +8,21 @@ from flask import (
 from flask_login import (
     current_user,
 )
-from app.services.employee_service import (
-    get_employee,
-)
-from app.services.shift_service import (
-    get_shifts_by_employee,
-)
+
 from app.services.absence_service import (
     get_absences_by_employee,
+)
+from app.services.employee_service import (
+    get_employee,
 )
 from app.services.export_service import (
     build_shifts_ics,
     build_shifts_pdf,
     build_shifts_workbook,
 )
-
+from app.services.shift_service import (
+    get_shifts_by_employee,
+)
 from app.web.core import bp
 
 

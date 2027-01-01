@@ -1,6 +1,7 @@
 """Prihlásenie, odhlásenie a zmena vlastného hesla."""
 
 from urllib.parse import urlparse
+
 from flask import (
     current_app,
     flash,
@@ -13,11 +14,11 @@ from flask_login import (
     login_user,
     logout_user,
 )
+
 from app.orm_models import ROLE_EMPLOYEE
-from app.services.rate_limiter import RateLimiter, RateLimitExceeded
 from app.services.auth_service import (
-    change_own_password,
     authenticate,
+    change_own_password,
     get_user_by_id,
     set_user_email,
 )
@@ -29,13 +30,13 @@ from app.services.email_service import (
     send_message,
     smtp_configured,
 )
+from app.services.rate_limiter import RateLimiter, RateLimitExceeded
+from app.web.core import bp
 from app.web.forms import (
     AccountSettingsForm,
     ChangePasswordForm,
     LoginForm,
 )
-
-from app.web.core import bp
 
 
 def _is_safe_redirect_target(target):

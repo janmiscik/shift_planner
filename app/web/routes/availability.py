@@ -41,7 +41,7 @@ def my_availability_page():
         elif kind == "weekly" and weekday is None:
             flash("Vyber deň v týždni.", "error")
         else:
-            rule_id, error = create_rule(
+            _, error = create_rule(
                 employee_id,
                 weekday=weekday if kind == "weekly" else None,
                 date_from=request.form.get("date_from"),

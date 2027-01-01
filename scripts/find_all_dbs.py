@@ -9,10 +9,13 @@ result = subprocess.run(
     [
         "powershell",
         "-Command",
-        "Get-ChildItem -Path C:\\ -Filter 'shift_planner*.db' "
-        "-Recurse -ErrorAction SilentlyContinue "
-        "| Select-Object -ExpandProperty FullName",
+        (
+            "Get-ChildItem -Path C:\\ -Filter 'shift_planner*.db' "
+            "-Recurse -ErrorAction SilentlyContinue "
+            "| Select-Object -ExpandProperty FullName"
+        ),
     ],
+    check=False,
     capture_output=True,
     text=True,
 )
@@ -54,7 +57,7 @@ else:
                 print("  (nema tabulku employees - iny/stary format)")
 
             conn.close()
-        except Exception as e:
+        except sqlite3.Error as e:
             print(f"  CHYBA pri citani: {e}")
 
         print()

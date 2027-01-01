@@ -7,7 +7,7 @@ Schválenie vytvorí bežnú neprítomnosť (``Absence``) - kalendár a
 plánovanie smien ju potom rešpektujú rovnako ako ručne zadanú.
 """
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from sqlalchemy import func, select
 
@@ -37,7 +37,7 @@ STATUS_LABELS = {
 
 
 def _now():
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    return datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
 
 
 def _overlapping_absence(employee_id, start_date, end_date):

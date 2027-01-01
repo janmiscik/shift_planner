@@ -174,8 +174,8 @@ def test_duplicate_department_name_is_rejected(client):
 # ---------------------------------------------------------------------
 
 def _create_employee_with_department(client, weekly_hours="20", dept_hours="10"):
-    from app.services.employee_service import get_employees
     from app.services.department_service import get_departments
+    from app.services.employee_service import get_employees
 
     post(
         client,
@@ -299,8 +299,8 @@ def test_shift_exceeding_weekly_hours_is_rejected(client):
 
 
 def test_shift_rejected_for_unassigned_department(client):
-    from app.services.employee_service import get_employees
     from app.services.department_service import get_departments
+    from app.services.employee_service import get_employees
 
     post(
         client,
@@ -569,8 +569,8 @@ def test_calendar_event_flags_over_weekly_limit_after_fund_reduction(client):
 
 
 def test_api_shifts_filtered_by_department(client):
-    from app.services.employee_service import get_employees
     from app.services.department_service import get_departments
+    from app.services.employee_service import get_employees
 
     post(client, "/departments/add", data={"name": "Výroba"})
     post(client, "/departments/add", data={"name": "Sklad"})
@@ -600,12 +600,12 @@ def test_api_shifts_filtered_by_department(client):
     )
 
     departments = get_departments()
-    vyroba_id = [d[0] for d in departments if d[1] == "Výroba"][0]
-    sklad_id = [d[0] for d in departments if d[1] == "Sklad"][0]
+    vyroba_id = next(d[0] for d in departments if d[1] == "Výroba")
+    sklad_id = next(d[0] for d in departments if d[1] == "Sklad")
 
     employees = get_employees()
-    jan_id = [e[0] for e in employees if e[1] == "Ján"][0]
-    eva_id = [e[0] for e in employees if e[1] == "Eva"][0]
+    jan_id = next(e[0] for e in employees if e[1] == "Ján")
+    eva_id = next(e[0] for e in employees if e[1] == "Eva")
 
     post(
         client,
@@ -734,8 +734,8 @@ def test_employee_export_ics_contains_only_their_shifts(client):
     )
 
     employees = get_employees()
-    jan_id = [e[0] for e in employees if e[1] == "Ján"][0]
-    eva_id = [e[0] for e in employees if e[1] == "Eva"][0]
+    jan_id = next(e[0] for e in employees if e[1] == "Ján")
+    eva_id = next(e[0] for e in employees if e[1] == "Eva")
 
     post(
         client,
@@ -805,15 +805,15 @@ def _setup_department_filter_scenario(client):
     nikam. Všetky ich smeny sú pridané BEZ explicitného oddelenia
     (simulácia starších dát pred zavedením poľa oddelenia)."""
 
-    from app.services.employee_service import get_employees
     from app.services.department_service import get_departments
+    from app.services.employee_service import get_employees
 
     post(client, "/departments/add", data={"name": "Výroba"})
     post(client, "/departments/add", data={"name": "Sklad"})
 
     departments = get_departments()
-    vyroba_id = [d[0] for d in departments if d[1] == "Výroba"][0]
-    sklad_id = [d[0] for d in departments if d[1] == "Sklad"][0]
+    vyroba_id = next(d[0] for d in departments if d[1] == "Výroba")
+    sklad_id = next(d[0] for d in departments if d[1] == "Sklad")
 
     for first_name in ("Ján", "Eva", "Peter"):
         post(
@@ -830,9 +830,9 @@ def _setup_department_filter_scenario(client):
         )
 
     employees = get_employees()
-    jan_id = [e[0] for e in employees if e[1] == "Ján"][0]
-    eva_id = [e[0] for e in employees if e[1] == "Eva"][0]
-    peter_id = [e[0] for e in employees if e[1] == "Peter"][0]
+    jan_id = next(e[0] for e in employees if e[1] == "Ján")
+    eva_id = next(e[0] for e in employees if e[1] == "Eva")
+    peter_id = next(e[0] for e in employees if e[1] == "Peter")
 
     post(
         client,
@@ -914,9 +914,9 @@ def test_backfill_shift_departments_only_unambiguous_cases(client):
     assert skipped == 2
 
     shifts = get_shifts()
-    jan_shift = [s for s in shifts if s[1] == "Ján"][0]
-    eva_shift = [s for s in shifts if s[1] == "Eva"][0]
-    peter_shift = [s for s in shifts if s[1] == "Peter"][0]
+    jan_shift = next(s for s in shifts if s[1] == "Ján")
+    eva_shift = next(s for s in shifts if s[1] == "Eva")
+    peter_shift = next(s for s in shifts if s[1] == "Peter")
 
     assert jan_shift[9] == "Výroba"
     assert eva_shift[8] is None
@@ -928,8 +928,8 @@ def test_backfill_shift_departments_only_unambiguous_cases(client):
 # ---------------------------------------------------------------------
 
 def test_understaffed_shift_is_detected(client):
-    from app.services.employee_service import get_employees
     from app.services.capacity_service import get_understaffed_shifts
+    from app.services.employee_service import get_employees
 
     post(client, "/departments/add", data={"name": "Výroba", "min_staff": "3"})
 
@@ -979,8 +979,8 @@ def test_understaffed_shift_is_detected(client):
 
 
 def test_calendar_page_shows_capacity_warning(client):
-    from app.services.employee_service import get_employees
     from app.services.department_service import get_departments
+    from app.services.employee_service import get_employees
 
     post(client, "/departments/add", data={"name": "Výroba", "min_staff": "3"})
     dep_id = get_departments()[0][0]
@@ -1237,8 +1237,8 @@ def test_absence_end_before_start_is_rejected(client):
 
 
 def test_delete_absence(client):
-    from app.services.employee_service import get_employees
     from app.services.absence_service import get_absences
+    from app.services.employee_service import get_employees
 
     post(
         client,
@@ -1619,8 +1619,8 @@ def test_login_with_correct_credentials_succeeds(client):
 
 
 def test_adding_employee_creates_login_account(client):
-    from app.services.employee_service import get_employees
     from app.services.auth_service import get_user_by_employee_id
+    from app.services.employee_service import get_employees
 
     post(
         client,
@@ -1635,9 +1635,9 @@ def test_adding_employee_creates_login_account(client):
         },
     )
 
-    employee_id = [
+    employee_id = next(
         e[0] for e in get_employees() if e[1] == "Nový"
-    ][0]
+    )
 
     user = get_user_by_employee_id(employee_id)
 
@@ -1696,9 +1696,9 @@ def test_employee_role_can_login_and_see_own_schedule(client):
             "password": "heslo123",
         },
     )
-    employee_id = [
+    employee_id = next(
         e[0] for e in get_employees() if e[1] == "Zamestnanec"
-    ][0]
+    )
 
     post(
         client,
@@ -1734,8 +1734,6 @@ def test_employee_role_can_login_and_see_own_schedule(client):
 
 
 def test_employee_role_cannot_access_manager_routes(client):
-    from app.services.employee_service import get_employees
-
     post(
         client,
         "/employees/add",
@@ -1796,8 +1794,8 @@ def test_employee_role_sees_only_their_own_shifts(client):
     )
 
     employees = get_employees()
-    prvy_id = [e[0] for e in employees if e[1] == "PrvyZam"][0]
-    druhy_id = [e[0] for e in employees if e[1] == "DruhyZam"][0]
+    prvy_id = next(e[0] for e in employees if e[1] == "PrvyZam")
+    druhy_id = next(e[0] for e in employees if e[1] == "DruhyZam")
 
     post(
         client,
@@ -1846,8 +1844,8 @@ def test_employee_role_sees_only_their_own_shifts(client):
 
 
 def test_manager_can_create_credentials_for_existing_employee(client):
-    from app.services.employee_service import get_employees
     from app.services.auth_service import get_user_by_employee_id
+    from app.services.employee_service import get_employees
 
     post(
         client,
@@ -1861,10 +1859,10 @@ def test_manager_can_create_credentials_for_existing_employee(client):
             "password": "heslo123",
         },
     )
-    employee_id = [e[0] for e in get_employees() if e[1] == "Bez"][0]
+    employee_id = next(e[0] for e in get_employees() if e[1] == "Bez")
 
     # Zrušíme mu účet (simulácia "zamestnanca bez prihlásenia")
-    user = get_user_by_employee_id(employee_id)
+    get_user_by_employee_id(employee_id)
     token = _csrf_token_for(client, f"/employees/edit/{employee_id}")
     client.post(
         f"/employees/{employee_id}/credentials/delete",
@@ -1922,14 +1920,14 @@ def test_absence_blocks_night_shift_extending_into_absent_day(client):
 
 
 def test_department_specific_weekly_hours_limit(client):
-    from app.services.employee_service import get_employees
     from app.services.department_service import get_departments
+    from app.services.employee_service import get_employees
 
     post(client, "/departments/add", data={"name": "Výroba"})
     post(client, "/departments/add", data={"name": "Sklad"})
     departments = get_departments()
-    vyroba_id = [d[0] for d in departments if d[1] == "Výroba"][0]
-    sklad_id = [d[0] for d in departments if d[1] == "Sklad"][0]
+    vyroba_id = next(d[0] for d in departments if d[1] == "Výroba")
+    sklad_id = next(d[0] for d in departments if d[1] == "Sklad")
 
     post(client, "/employees/add", data={
         "first_name": "Ján", "last_name": "Test", "position": "Operátor",
@@ -1973,9 +1971,9 @@ def test_department_specific_weekly_hours_limit(client):
 def test_capacity_counts_shifts_without_department_id_via_employee_fallback(
     client,
 ):
-    from app.services.employee_service import get_employees
-    from app.services.department_service import get_departments
     from app.services.capacity_service import get_understaffed_shifts
+    from app.services.department_service import get_departments
+    from app.services.employee_service import get_employees
 
     post(client, "/departments/add", data={"name": "Výroba", "min_staff": "2"})
     dep_id = get_departments()[0][0]

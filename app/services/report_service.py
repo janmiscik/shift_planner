@@ -28,10 +28,14 @@ from app.services.holiday_service import (
 )
 from app.services.publish_service import get_draft_shift_ids
 from app.services.shift_service import get_shifts_in_range
-from app.services.text_utils import safe_cell
 from app.services.shift_service.timing import (
-    LOCAL_TIMEZONE, UTC, _local_datetime, shift_datetime_range, shift_work_intervals,
+    LOCAL_TIMEZONE,
+    UTC,
+    _local_datetime,
+    shift_datetime_range,
+    shift_work_intervals,
 )
+from app.services.text_utils import safe_cell
 
 ABSENCE_COLUMNS = ["Dovolenka", "PN", "OČR", "Náhradné voľno"]
 
@@ -300,21 +304,33 @@ DETAIL_HEADERS = [
 
 NOTES = [
     "Ako sa hodiny počítajú:",
-    "Smena patrí do mesiaca podľa dátumu jej začiatku (nočná smena z "
-    "posledného dňa mesiaca sa počíta celá do tohto mesiaca).",
-    "Odpracované hodiny sú dĺžka smeny po odpočítaní evidovanej "
-    "neplatenej prestávky.",
-    "Ak začiatok prestávky nie je zadaný, systém ju pre rozdelenie "
-    "príplatkov umiestni do stredu smeny.",
-    "Časové výpočty používajú Europe/Bratislava a skutočný uplynutý čas "
-    "vrátane zmien letného/zimného času.",
+    (
+        "Smena patrí do mesiaca podľa dátumu jej začiatku (nočná smena z "
+        "posledného dňa mesiaca sa počíta celá do tohto mesiaca)."
+    ),
+    (
+        "Odpracované hodiny sú dĺžka smeny po odpočítaní evidovanej "
+        "neplatenej prestávky."
+    ),
+    (
+        "Ak začiatok prestávky nie je zadaný, systém ju pre rozdelenie "
+        "príplatkov umiestni do stredu smeny."
+    ),
+    (
+        "Časové výpočty používajú Europe/Bratislava a skutočný uplynutý čas "
+        "vrátane zmien letného/zimného času."
+    ),
     "Nočné hodiny: 22:00 - 06:00.",
-    "Sobotné, nedeľné a sviatočné hodiny sa určujú podľa skutočných "
-    "kalendárnych dní, cez ktoré smena prechádza (nočná z piatka na "
-    "sobotu má sobotné hodiny po polnoci). Sobota/nedeľa a sviatok sa "
-    "môžu prekrývať.",
-    "Pracovný deň = pondelok až piatok mimo štátnych sviatkov SR; v "
-    "absenciách sa počítajú pracovné dni, ktoré spadajú do mesiaca.",
+    (
+        "Sobotné, nedeľné a sviatočné hodiny sa určujú podľa skutočných "
+        "kalendárnych dní, cez ktoré smena prechádza (nočná z piatka na "
+        "sobotu má sobotné hodiny po polnoci). Sobota/nedeľa a sviatok sa "
+        "môžu prekrývať."
+    ),
+    (
+        "Pracovný deň = pondelok až piatok mimo štátnych sviatkov SR; v "
+        "absenciách sa počítajú pracovné dni, ktoré spadajú do mesiaca."
+    ),
     "Prehľad je podklad - výsledné mzdové nároky určuje mzdová účtovníčka.",
 ]
 

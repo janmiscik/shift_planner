@@ -108,7 +108,6 @@ def post(client, page, url, data):
 def shifts_in_week(app, monday_date, days=7):
     from datetime import date, timedelta
 
-    from app.extensions import db
     from app.services.shift_service import get_shifts
 
     start = date.fromisoformat(monday_date)

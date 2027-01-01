@@ -128,7 +128,11 @@ def aw(tmp_path):
     with app.app_context():
         db.create_all()
 
-        from app.services.auth_service import create_admin, create_employee_user, create_manager
+        from app.services.auth_service import (
+            create_admin,
+            create_employee_user,
+            create_manager,
+        )
         from app.services.branch_service import add_branch
         from app.services.employee_service import add_employee
         from app.services.shift_service import add_shift
@@ -172,7 +176,7 @@ def rule_rows(app, employee=None):
 
 
 def test_create_weekly_and_one_off_rules(aw):
-    rule_id, error = make(aw, weekday=0, time_from="8:00", time_to="12:30", note=" škola ")
+    _, error = make(aw, weekday=0, time_from="8:00", time_to="12:30", note=" škola ")
     assert error is None
 
     rows = rule_rows(aw, "anna")
@@ -546,7 +550,11 @@ def test_copy_week_preview_shows_the_warning(aw):
 
 
 def test_swap_approval_warns_the_manager_but_still_swaps(aw):
-    from app.services.shift_swap_service import approve_swap, colleague_respond, create_swap
+    from app.services.shift_swap_service import (
+        approve_swap,
+        colleague_respond,
+        create_swap,
+    )
 
     ids = aw.test_ids
     make(aw, "cyril", weekday=0, note="druhá práca")                 # Cyril v pondelok nemôže

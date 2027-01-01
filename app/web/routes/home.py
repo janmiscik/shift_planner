@@ -4,6 +4,7 @@ from flask import (
     render_template,
     send_file,
 )
+
 from app.data.database import (
     is_sqlite_uri,
     sqlite_path_from_uri,
@@ -18,7 +19,6 @@ from app.services.shift_service import (
     count_shifts,
     get_upcoming_shifts,
 )
-
 from app.web.core import bp
 from app.web.helpers import (
     _accessible_branches,

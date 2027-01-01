@@ -72,8 +72,8 @@ def build_world(tmp_path, db_name):
 
 
 def shifts_in_db(app):
-    from app.orm_models import Shift
     from app.extensions import db
+    from app.orm_models import Shift
 
     with app.app_context():
         rows = db.session.query(Shift).order_by(Shift.id).all()
@@ -89,7 +89,7 @@ def overlapping(rows):
     for employee_id, shift_date, start, end in rows:
         by_day.setdefault((employee_id, shift_date), []).append((start, end))
 
-    for (_employee, _day), windows in by_day.items():
+    for windows in by_day.values():
         if len(windows) < 2:
             continue
 
@@ -323,7 +323,11 @@ def test_two_approvals_sharing_an_employee_do_not_create_overlapping_shifts(tmp_
     from app.services.auth_service import create_employee_user, create_manager
     from app.services.employee_service import add_employee
     from app.services.shift_service import add_shift
-    from app.services.shift_swap_service import approve_swap, colleague_respond, create_swap
+    from app.services.shift_swap_service import (
+        approve_swap,
+        colleague_respond,
+        create_swap,
+    )
 
     app = build_world(tmp_path, "race_swap.db")
 
@@ -405,8 +409,9 @@ def test_lock_employees_for_write_locks_in_ascending_order_to_avoid_deadlock(tmp
     with app.app_context():
         order = []
 
-        import app.services.concurrency as concurrency_module
         import contextlib
+
+        import app.services.concurrency as concurrency_module
 
         original = concurrency_module.lock_employee_for_write
 
@@ -470,8 +475,9 @@ def test_lock_times_out_instead_of_hanging_forever(tmp_path, monkeypatch):
     SQLite opakovane hlási "locked", a overujeme len VLASTNÚ (našu)
     logiku opakovania a časového limitu v ``_lock_sqlite``."""
 
-    import app.services.concurrency as concurrency_module
     from sqlalchemy.exc import OperationalError
+
+    import app.services.concurrency as concurrency_module
 
     app = build_world(tmp_path, "lock_timeout.db")
     monkeypatch.setattr(concurrency_module, "LOCK_TIMEOUT_SECONDS", 0.3)
@@ -487,9 +493,10 @@ def test_lock_times_out_instead_of_hanging_forever(tmp_path, monkeypatch):
 
         monkeypatch.setattr(db.session, "execute", always_locked)
 
-        with pytest.raises(concurrency_module.ShiftLockTimeout):
-            with concurrency_module.lock_employee_for_write(app.test_ids["employee_id"]):
-                pass
+        with pytest.raises(concurrency_module.ShiftLockTimeout), concurrency_module.lock_employee_for_write(
+            app.test_ids["employee_id"]
+        ):
+            pass
 
     # Kód sa naozaj pokúsil viackrát (nevzdal sa hneď po prvom zlyhaní).
     assert len(calls) >= 2
@@ -501,14 +508,12 @@ def test_lock_is_released_after_the_block_so_a_later_request_can_proceed(tmp_pat
     app = build_world(tmp_path, "lock_release.db")
     employee_id = app.test_ids["employee_id"]
 
-    with app.app_context():
-        with lock_employee_for_write(employee_id):
-            pass
+    with app.app_context(), lock_employee_for_write(employee_id):
 
         # Druhé, neskoršie (nie súbežné) použitie prebehne bez čakania.
         started = time.monotonic()
 
         with lock_employee_for_write(employee_id):
-            pass
+            acquired = time.monotonic()
 
-        assert time.monotonic() - started < 1
+        assert acquired - started < 1

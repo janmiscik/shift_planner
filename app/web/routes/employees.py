@@ -10,38 +10,25 @@ from flask import (
     send_file,
 )
 from wtforms.validators import DataRequired, Length
-from app.services.branch_service import (
-    get_branches,
-)
-from app.services.email_service import normalize_email
+
 from app.services.auth_service import (
-    set_user_email,
     create_employee_user,
     delete_user,
     get_user_by_employee_id,
     set_manager_function,
     set_password,
+    set_user_email,
     set_username,
     username_exists,
 )
-from app.services.employment_service import (
-    RELATIONSHIP_TYPE_LABELS,
-    add_employment_relationship,
-    get_employee_employment_relationships,
-    get_employment_relationship,
-    update_employment_relationship,
-)
-from app.services.employee_service import (
-    add_employee,
-    get_employee,
-    get_employees,
-    set_employee_active,
-    update_employee,
+from app.services.branch_service import (
+    get_branches,
 )
 from app.services.department_service import (
     get_department,
     get_departments,
 )
+from app.services.email_service import normalize_email
 from app.services.employee_department_service import (
     add_employee_department,
     can_add_employee_department,
@@ -52,20 +39,33 @@ from app.services.employee_department_service import (
     get_employee_departments,
     update_employee_department,
 )
-from app.services.shift_service import (
-    get_shifts_by_employee,
+from app.services.employee_service import (
+    add_employee,
+    get_employee,
+    get_employees,
+    set_employee_active,
+    update_employee,
+)
+from app.services.employment_service import (
+    RELATIONSHIP_TYPE_LABELS,
+    add_employment_relationship,
+    get_employee_employment_relationships,
+    get_employment_relationship,
+    update_employment_relationship,
 )
 from app.services.export_service import (
     build_shifts_ics,
 )
+from app.services.shift_service import (
+    get_shifts_by_employee,
+)
+from app.web.core import bp
 from app.web.forms import (
     CredentialsForm,
     EmployeeDepartmentForm,
     EmployeeForm,
     EmploymentRelationshipForm,
 )
-
-from app.web.core import bp
 from app.web.helpers import (
     _accessible_branches,
     _active_department_choices,
@@ -75,7 +75,6 @@ from app.web.helpers import (
     _scope,
     _selected_branch_id,
 )
-
 
 # ---------------------------------------------------------------------
 # Zamestnanci

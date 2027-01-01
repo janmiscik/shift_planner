@@ -17,7 +17,6 @@ from app.services.holiday_service import (
 )
 from app.services.report_service import split_shift_hours
 
-
 # ---------------------------------------------------------------------
 # Sviatky a pracovné dni
 # ---------------------------------------------------------------------
@@ -430,7 +429,7 @@ def test_xlsx_export(hw):
     overview = list(workbook["Prehľad"].iter_rows(values_only=True))
     assert overview[0][:4] == ("Zamestnanec", "Pobočka", "Smien", "Hodiny spolu")
 
-    anna = [row for row in overview if row[0] == "Anna Prvá"][0]
+    anna = next(row for row in overview if row[0] == "Anna Prvá")
     assert anna[1] == "Košice" and anna[2] == 6 and anna[3] == 41.5
     assert anna[4] == 22.5 and anna[5] == 7.5 and anna[6] == 5.5 and anna[7] == 0
     assert anna[8] == 3                      # dovolenka, prac. dni
@@ -472,7 +471,7 @@ def test_csv_export(hw):
     rows = list(csv.reader(io.StringIO(text.lstrip("\ufeff")), delimiter=";"))
     assert rows[0][0] == "Zamestnanec" and rows[0][3] == "Hodiny spolu"
 
-    anna = [row for row in rows if row[0] == "Anna Prvá"][0]
+    anna = next(row for row in rows if row[0] == "Anna Prvá")
     assert anna[2] == "6" and anna[3] == "41,50" and anna[4] == "22,50"
     assert rows[-1][0] == "Spolu" and rows[-1][3] == "61,50"
 

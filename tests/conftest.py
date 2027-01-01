@@ -53,10 +53,9 @@ if TEST_DATABASE_URL:
 
         app = _original_create_app(database_path=None, **options)
 
-        with app.app_context():
-            with db.engine.begin() as connection:
-                connection.exec_driver_sql("DROP SCHEMA public CASCADE")
-                connection.exec_driver_sql("CREATE SCHEMA public")
+        with app.app_context(), db.engine.begin() as connection:
+            connection.exec_driver_sql("DROP SCHEMA public CASCADE")
+            connection.exec_driver_sql("CREATE SCHEMA public")
 
         _previous_apps.append(app)
 

@@ -62,15 +62,17 @@ def _validate_relationship(
         if weekly_hours <= 0 or weekly_hours > 168:
             raise ValueError("Týždenný rozsah musí byť od 0 do 168 hodín.")
 
-    if relationship_type == "dpc" and weekly_hours is not None:
-        if weekly_hours > 10:
-            raise ValueError("DPČ môže mať najviac 10 hodín týždenne.")
+    if relationship_type == "dpc" and weekly_hours is not None and weekly_hours > 10:
+        raise ValueError("DPČ môže mať najviac 10 hodín týždenne.")
 
-    if relationship_type == "seasonal_dpc" and weekly_hours is not None:
-        if weekly_hours > 40:
-            raise ValueError(
-                "Pri sezónnej DPČ nesmie priemer prekročiť 40 hodín týždenne."
-            )
+    if (
+        relationship_type == "seasonal_dpc"
+        and weekly_hours is not None
+        and weekly_hours > 40
+    ):
+        raise ValueError(
+            "Pri sezónnej DPČ nesmie priemer prekročiť 40 hodín týždenne."
+        )
 
     if relationship_type == "student_agreement" and weekly_hours is not None:
         if weekly_hours > 20:

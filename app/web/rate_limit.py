@@ -23,7 +23,7 @@ Tri skupiny, každá nastaviteľná cez premenné prostredia (vzor
 
 import os
 
-from flask import current_app, g, jsonify, redirect, render_template, request
+from flask import current_app, jsonify, render_template, request
 from flask_login import current_user
 
 from app.services.rate_limiter import RateLimitExceeded, limiter_from_env

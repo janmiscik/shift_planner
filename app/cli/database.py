@@ -204,9 +204,9 @@ def run_migrate_postgres(uri):
 
 
 def run_migrate():
-    import sqlalchemy as sa
     from pathlib import Path
 
+    import sqlalchemy as sa
     from flask_migrate import stamp, upgrade
 
     from app.data.database import DEFAULT_DATABASE_PATH, is_sqlite_uri

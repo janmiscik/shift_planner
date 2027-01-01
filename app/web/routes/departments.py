@@ -6,6 +6,7 @@ from flask import (
     render_template,
     request,
 )
+
 from app.services.department_service import (
     add_department,
     get_department,
@@ -13,11 +14,10 @@ from app.services.department_service import (
     set_department_active,
     update_department,
 )
+from app.web.core import bp
 from app.web.forms import (
     DepartmentForm,
 )
-
-from app.web.core import bp
 from app.web.helpers import (
     _accessible_branches,
     _branch_form_choices,
@@ -25,7 +25,6 @@ from app.web.helpers import (
     _scope,
     _selected_branch_id,
 )
-
 
 # ---------------------------------------------------------------------
 # Oddelenia

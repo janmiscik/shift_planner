@@ -7,7 +7,6 @@ vrstvou spracovania HTTP požiadaviek.
 from calendar import monthrange
 from datetime import date, timedelta
 
-
 SHIFT_TYPE_CSS_CLASS = {
     "Ranná": "shift-morning",
     "Medzismena": "shift-mid",
@@ -92,7 +91,7 @@ def shifts_to_fullcalendar_events(shifts, draft_ids=None, unavailable_ids=None):
             employee_id,
             department_id,
             department_name,
-            created_at,
+            _,
             employment_relationship_id,
             break_minutes,
             break_start_time,

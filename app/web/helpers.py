@@ -6,6 +6,7 @@ from flask import (
 from flask_login import (
     current_user,
 )
+
 from app.services.access_service import (
     accessible_branch_ids,
     employee_branch_id,
@@ -15,11 +16,11 @@ from app.services.branch_service import (
     get_branches,
     get_default_branch_id,
 )
-from app.services.employee_service import (
-    get_employees,
-)
 from app.services.department_service import (
     get_departments,
+)
+from app.services.employee_service import (
+    get_employees,
 )
 
 

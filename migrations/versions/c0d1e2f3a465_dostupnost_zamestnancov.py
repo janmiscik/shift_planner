@@ -8,9 +8,8 @@ Revises: b9c0d1e2f354
 Create Date: 2026-10-24 12:00:00.000000
 
 """
-from alembic import op
 import sqlalchemy as sa
-
+from alembic import op
 
 # revision identifiers, used by Alembic.
 revision = 'c0d1e2f3a465'

@@ -1,7 +1,7 @@
 """Testy časovo obmedzeného zoznamu smien a dashboardu."""
 
-from datetime import date, timedelta
 import re
+from datetime import date, timedelta
 
 import pytest
 

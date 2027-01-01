@@ -1,10 +1,8 @@
 """Testy rate limitera (API a zápisové formuláre, nielen /login)."""
 
-import time
-
 import pytest
 
-from app.services.rate_limiter import RateLimitExceeded, RateLimiter
+from app.services.rate_limiter import RateLimiter, RateLimitExceeded
 
 
 def test_limiter_allows_up_to_the_limit_and_then_blocks():
@@ -102,7 +100,6 @@ def test_write_requests_are_limited_per_user_and_recover(app):
 
 
 def test_different_users_from_the_same_ip_have_independent_limits(app):
-    from app.extensions import db
     from app.services.auth_service import create_admin
 
     with app.app_context():

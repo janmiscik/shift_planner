@@ -130,8 +130,10 @@ def explain(problems):
     lines += [
         "",
         "Vygeneruješ kľúč: python -c \"import secrets; print(secrets.token_hex(32))\"",
-        "Ak naozaj bežíš len v uzavretej internej sieti bez HTTPS, nastav "
-        "ALLOW_INSECURE_HTTP=1 (heslá potom idú po sieti nešifrovane).",
+        (
+            "Ak naozaj bežíš len v uzavretej internej sieti bez HTTPS, nastav "
+            "ALLOW_INSECURE_HTTP=1 (heslá potom idú po sieti nešifrovane)."
+        ),
     ]
 
     return "\n".join(lines)

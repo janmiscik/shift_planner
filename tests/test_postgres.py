@@ -48,6 +48,7 @@ def test_postgres_backup_is_valid_dump(pg_app, tmp_path):
     if shutil.which("pg_restore"):
         listing = subprocess.run(
             ["pg_restore", "--list", str(backup)],
+            check=False,
             capture_output=True,
             text=True,
         )
@@ -91,13 +92,13 @@ def test_admin_backup_route_downloads_postgres_dump(pg_app):
 def test_migrate_makes_backup_first_then_upgrades(
     pg_app, tmp_path, monkeypatch
 ):
-    from app.cli.database import run_migrate_postgres
     import sqlalchemy as sa
     from flask_migrate import upgrade
 
-    import app.services.backup_service as backup_service
     import app.web.app as app_module
+    from app.cli.database import run_migrate_postgres
     from app.extensions import db
+    from app.services import backup_service
 
     # Databáza vo verzii pred pobočkami (už s tabuľkami).
     with pg_app.app_context():
@@ -122,13 +123,13 @@ def test_migrate_makes_backup_first_then_upgrades(
 def test_migrate_aborts_when_backup_is_not_possible(
     pg_app, tmp_path, monkeypatch
 ):
-    from app.cli.database import run_migrate_postgres
     import sqlalchemy as sa
     from flask_migrate import upgrade
 
-    import app.services.backup_service as backup_service
     import app.web.app as app_module
+    from app.cli.database import run_migrate_postgres
     from app.extensions import db
+    from app.services import backup_service
 
     with pg_app.app_context():
         db.drop_all()
@@ -287,9 +288,8 @@ def test_import_sqlite_rejects_different_schema_version(pg_app, tmp_path):
     source = tmp_path / "old.db"
     _make_sqlite_source(source, "aeca62578799")
 
-    with pg_app.app_context():
-        with _pytest.raises(TransferError, match="Verzia schémy"):
-            copy_sqlite_to_database(source, db.engine)
+    with pg_app.app_context(), _pytest.raises(TransferError, match="Verzia schémy"):
+        copy_sqlite_to_database(source, db.engine)
 
 
 def test_import_sqlite_rolls_back_on_invalid_data(pg_app, tmp_path):

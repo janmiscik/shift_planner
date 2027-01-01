@@ -14,7 +14,7 @@ import os
 from pathlib import Path
 
 from sqlalchemy.engine import make_url
-
+from sqlalchemy.exc import ArgumentError
 
 DEFAULT_DATABASE_PATH = Path(__file__).parent / "shift_planner.db"
 
@@ -70,5 +70,5 @@ def redact_database_uri(uri):
 
     try:
         return make_url(str(uri)).render_as_string(hide_password=True)
-    except Exception:
+    except (ArgumentError, ValueError, TypeError):
         return "<neplatné URI>"

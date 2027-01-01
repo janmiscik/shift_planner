@@ -16,7 +16,7 @@ Vymieňať sa dajú len ZVEREJNENÉ smeny (zamestnanec nevidí koncepty) a
 len budúce. Smena môže byť naraz v jednej otvorenej žiadosti.
 """
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import aliased
@@ -53,7 +53,7 @@ STATUS_LABELS = {
 
 
 def _now():
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    return datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
 
 
 def shift_text(shift):

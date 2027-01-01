@@ -4,12 +4,11 @@ Revision ID: e2f3a4b5c6d7
 Revises: d1e2f3a4b5c6
 Create Date: 2026-12-30
 """
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from alembic import op
 import sqlalchemy as sa
-
+from alembic import op
 
 revision = "e2f3a4b5c6d7"
 down_revision = "d1e2f3a4b5c6"
@@ -26,12 +25,12 @@ def _elapsed_hours(shift_date, start_time, end_time):
     start = (
         datetime.combine(day, start_clock)
         .replace(tzinfo=zone)
-        .astimezone(timezone.utc)
+        .astimezone(UTC)
     )
     end = (
         datetime.combine(end_day, end_clock)
         .replace(tzinfo=zone)
-        .astimezone(timezone.utc)
+        .astimezone(UTC)
     )
     return (end - start).total_seconds() / 3600
 

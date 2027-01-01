@@ -3,25 +3,24 @@
 
 import io
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
-
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (
+    Paragraph,
     SimpleDocTemplate,
+    Spacer,
     Table,
     TableStyle,
-    Paragraph,
-    Spacer,
 )
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 
 from app.services.shift_service import shift_duration_hours
 from app.services.shift_service.timing import shift_datetime_range
@@ -71,11 +70,11 @@ def build_shifts_workbook(shifts, title="Smeny"):
             start_time,
             end_time,
             shift_type,
-            employee_id,
-            department_id,
+            _,
+            _,
             department_name,
-            created_at,
-            employment_relationship_id,
+            _,
+            _,
             break_minutes,
             break_start_time,
         ) = shift
@@ -199,11 +198,11 @@ def build_shifts_pdf(shifts, title="Harmonogram smien"):
             start_time,
             end_time,
             shift_type,
-            employee_id,
-            department_id,
+            _,
+            _,
             department_name,
-            created_at,
-            employment_relationship_id,
+            _,
+            _,
             break_minutes,
             break_start_time,
         ) = shift
@@ -304,7 +303,7 @@ def build_shifts_ics(shifts, calendar_name="Shift Planner"):
     dňa.
     """
 
-    now_stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    now_stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
 
     lines = [
         "BEGIN:VCALENDAR",
@@ -323,11 +322,11 @@ def build_shifts_ics(shifts, calendar_name="Shift Planner"):
             start_time,
             end_time,
             shift_type,
-            employee_id,
-            department_id,
+            _,
+            _,
             department_name,
-            created_at,
-            employment_relationship_id,
+            _,
+            _,
             break_minutes,
             break_start_time,
         ) = shift

@@ -144,7 +144,7 @@ def test_new_shifts_default_to_employee_primary_relationship(tmp_path):
         add_employment_relationship,
         get_default_employment_relationship,
     )
-    from app.services.shift_service import add_shift, get_shift
+    from app.services.shift_service import add_shift
 
     app = _world(tmp_path)
     with app.app_context():
@@ -546,7 +546,9 @@ def test_five_eight_hour_net_shifts_fit_forty_hour_week(tmp_path):
     from app.services.branch_service import get_default_branch_id
     from app.services.employee_service import add_employee
     from app.services.shift_service import (
-        add_shift, get_employee_weekly_hours_status, validate_shift,
+        add_shift,
+        get_employee_weekly_hours_status,
+        validate_shift,
     )
 
     app = _world(tmp_path)
@@ -652,8 +654,8 @@ def test_minor_cannot_exceed_eight_work_hours_in_any_24_hours(tmp_path):
 
 def test_minor_weekly_limit_is_checked_across_employment_relationships(tmp_path):
     from app.services.branch_service import get_default_branch_id
-    from app.services.employment_service import add_employment_relationship
     from app.services.employee_service import add_employee
+    from app.services.employment_service import add_employment_relationship
     from app.services.shift_service import add_shift, validate_shift
 
     app = _world(tmp_path)

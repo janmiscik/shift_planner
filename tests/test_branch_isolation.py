@@ -537,8 +537,10 @@ def filter_variants(foreign):
         f"branch_id={foreign['branch_id']}",
         f"employee_id={foreign['employee_id']}",
         f"department_id={foreign['department_id']}",
-        f"branch_id={foreign['branch_id']}&employee_id={foreign['employee_id']}"
-        f"&department_id={foreign['department_id']}",
+        (
+            f"branch_id={foreign['branch_id']}&employee_id={foreign['employee_id']}"
+            f"&department_id={foreign['department_id']}"
+        ),
     ]
 
 

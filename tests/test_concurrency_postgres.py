@@ -130,9 +130,9 @@ def test_lock_employee_for_write_is_visible_as_a_real_advisory_lock(pg_app):
     """Priamy dôkaz, že appka skutočne drží PostgreSQL advisory lock (nie
     len nejaké Python-level zamykanie bez vplyvu na databázu)."""
 
-    from app.extensions import db
     from sqlalchemy import text
 
+    from app.extensions import db
     from app.services.concurrency import lock_employee_for_write
 
     employee_id = pg_app.test_ids["employee_id"]
@@ -170,9 +170,9 @@ def test_lock_employee_for_write_is_visible_as_a_real_advisory_lock(pg_app):
 
 
 def test_lock_is_released_when_the_transaction_ends(pg_app):
-    from app.extensions import db
     from sqlalchemy import text
 
+    from app.extensions import db
     from app.services.concurrency import lock_employee_for_write
 
     employee_id = pg_app.test_ids["employee_id"]

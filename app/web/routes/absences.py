@@ -1,6 +1,7 @@
 """Absencie (dovolenka, PN, OČR, náhradné voľno)."""
 
 from datetime import date
+
 from flask import (
     flash,
     redirect,
@@ -10,16 +11,7 @@ from flask import (
 from flask_login import (
     current_user,
 )
-from app.services.access_service import (
-    accessible_branch_ids,
-    absence_branch_id,
-)
-from app.services.employee_service import (
-    get_employees,
-)
-from app.services.shift_service import (
-    get_shifts_by_employee,
-)
+
 from app.services.absence_service import (
     add_absence,
     delete_absence,
@@ -28,11 +20,20 @@ from app.services.absence_service import (
     get_absences_by_employee,
     update_absence,
 )
+from app.services.access_service import (
+    absence_branch_id,
+    accessible_branch_ids,
+)
+from app.services.employee_service import (
+    get_employees,
+)
+from app.services.shift_service import (
+    get_shifts_by_employee,
+)
+from app.web.core import bp
 from app.web.forms import (
     AbsenceForm,
 )
-
-from app.web.core import bp
 from app.web.helpers import (
     _accessible_branches,
     _active_employee_choices,
@@ -41,7 +42,6 @@ from app.web.helpers import (
     _scope,
     _selected_branch_id,
 )
-
 
 # ---------------------------------------------------------------------
 # Absencie (dovolenka, PN, OČR, náhradné voľno)

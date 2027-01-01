@@ -22,11 +22,13 @@ pobočiek rieši ``app/services/access_service.py``.
 import os
 import secrets
 from pathlib import Path
+
 from dotenv import load_dotenv
 from flask import (
     Flask,
     g,
 )
+
 from app.data.database import (
     is_sqlite_uri,
     resolve_database_uri,
@@ -37,6 +39,10 @@ from app.services.audit_service import (
     to_local,
 )
 from app.services.login_throttle import LoginThrottle
+
+# Import zaregistruje oprávnenia (before_request, context processor) a
+# všetky routy do blueprintu ``main``.
+from app.web import permissions, routes  # noqa: F401
 from app.web.config_check import (
     is_production,
     validate_production_config,
@@ -47,10 +53,6 @@ from app.web.core import (
     bp,
     csrf,
 )
-
-# Import zaregistruje oprávnenia (before_request, context processor) a
-# všetky routy do blueprintu ``main``.
-from app.web import permissions, routes  # noqa: F401
 
 # Názvy, ktoré odtiaľto očakávajú testy a ``manage.py``.
 from app.web.permissions import (  # noqa: F401

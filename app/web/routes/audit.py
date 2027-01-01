@@ -2,6 +2,7 @@
 
 from datetime import date
 from urllib.parse import urlencode
+
 from flask import (
     Response,
     render_template,
@@ -10,7 +11,11 @@ from flask import (
 from flask_login import (
     current_user,
 )
+
 from app.orm_models import ROLE_ADMIN
+from app.services.access_service import (
+    accessible_branch_ids,
+)
 from app.services.audit_service import (
     ADMIN_ONLY_ENTITIES,
     ENTITY_LABELS,
@@ -18,17 +23,12 @@ from app.services.audit_service import (
     get_audit_entries,
     get_audit_usernames,
 )
-from app.services.access_service import (
-    accessible_branch_ids,
-)
-
 from app.web.core import bp
 from app.web.helpers import (
     _accessible_branches,
     _scope,
     _selected_branch_id,
 )
-
 
 # ---------------------------------------------------------------------
 # Záznamy zmien (audit log)

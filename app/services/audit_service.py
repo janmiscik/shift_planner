@@ -22,7 +22,7 @@ import csv
 import io
 import logging
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from flask import g, has_request_context
 from flask_login import current_user
@@ -33,6 +33,7 @@ from app.extensions import db
 from app.orm_models import (
     Absence,
     AuditLog,
+    AvailabilityRule,
     Branch,
     Department,
     Employee,
@@ -43,7 +44,6 @@ from app.orm_models import (
     ShiftTemplate,
     User,
 )
-from app.orm_models import AvailabilityRule
 from app.services.text_utils import safe_cell
 
 logger = logging.getLogger(__name__)
@@ -86,7 +86,7 @@ def suppressed():
 
 
 def _now():
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    return datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
 
 
 def _actor():
@@ -609,8 +609,8 @@ def _timezone():
         from zoneinfo import ZoneInfo
 
         return ZoneInfo(name)
-    except Exception:
-        return timezone.utc
+    except (KeyError, ValueError, TypeError):
+        return UTC
 
 
 def to_local(created_at):
@@ -623,7 +623,7 @@ def to_local(created_at):
     except (TypeError, ValueError):
         return created_at or ""
 
-    local = parsed.replace(tzinfo=timezone.utc).astimezone(_timezone())
+    local = parsed.replace(tzinfo=UTC).astimezone(_timezone())
 
     return local.strftime("%d.%m.%Y %H:%M:%S")
 
@@ -633,7 +633,7 @@ def _local_day_start_utc(day):
 
     local_midnight = datetime(day.year, day.month, day.day, tzinfo=_timezone())
 
-    return local_midnight.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    return local_midnight.astimezone(UTC).strftime("%Y-%m-%d %H:%M:%S")
 
 
 # ---------------------------------------------------------------------
@@ -744,7 +744,7 @@ def entries_to_csv(entries):
 def prune_older_than(days):
     """Zmaže záznamy staršie ako ``days`` dní. Vráti ich počet."""
 
-    cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).strftime(
+    cutoff = (datetime.now(UTC) - timedelta(days=days)).strftime(
         "%Y-%m-%d %H:%M:%S"
     )
 

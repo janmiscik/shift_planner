@@ -125,7 +125,7 @@ def test_employee_submits_a_request(lw):
 
     html = employee.get("/my-requests").get_data(as_text=True)
     assert "Čaká na schválenie" in html and START in html
-    assert "Rodinná dovolenka" not in html or True   # poznámka sa nezobrazuje v zozname
+    assert "Rodinná dovolenka" not in html  # poznámka sa nezobrazuje v zozname
 
 
 @pytest.mark.parametrize(
@@ -360,7 +360,7 @@ def test_manager_sees_and_decides_only_own_branch(lw):
     submit(login(lw, "emp_a", "emppass12"))
     submit(login(lw, "emp_b", "emppass12"), start=iso(60), end=iso(61))
 
-    anna_request = [r for r in all_requests(lw) if r[1] == lw.test_ids["anna"]][0][0]
+    anna_request = next(r[0] for r in all_requests(lw) if r[1] == lw.test_ids["anna"])
 
     mgr_b = login(lw, "mgr_b", "managerpass1")
     html = mgr_b.get("/leave-requests").get_data(as_text=True)
@@ -459,7 +459,7 @@ def test_pending_count_badge_in_navigation(lw):
     assert "Žiadosti o voľno (1)" in manager.get("/").get_data(as_text=True)
 
     # Po vybavení sa počet z navigácie stratí.
-    anna_request = [r for r in all_requests(lw) if r[1] == lw.test_ids["anna"]][0][0]
+    anna_request = next(r[0] for r in all_requests(lw) if r[1] == lw.test_ids["anna"])
     decide(manager, anna_request, "approve")
     assert "Žiadosti o voľno (" not in manager.get("/").get_data(as_text=True)
 

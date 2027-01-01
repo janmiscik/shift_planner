@@ -4,10 +4,10 @@ from datetime import date
 
 from flask_wtf import FlaskForm
 from wtforms import (
+    BooleanField,
     DateField,
     FloatField,
     IntegerField,
-    BooleanField,
     PasswordField,
     SelectField,
     SelectMultipleField,

@@ -15,7 +15,7 @@ nie indexy). Tvary sú tri:
     ``absence_type``, ``start_date``, ``end_date``.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 
@@ -34,7 +34,7 @@ def add_absence(employee_id, absence_type, start_date, end_date, note=None):
         start_date=start_date,
         end_date=end_date,
         note=note or None,
-        created_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+        created_at=datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S"),
     )
 
     db.session.add(absence)

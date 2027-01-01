@@ -62,7 +62,7 @@ def test_the_example_env_file_cannot_be_used_as_is():
     sa nespustí."""
 
     text = Path(".env.example").read_text(encoding="utf-8")
-    match = re.search(r"^SECRET_KEY=(.*)$", text, re.M)
+    match = re.search(r"^SECRET_KEY=(.*)$", text, re.MULTILINE)
 
     assert match, ".env.example nemá riadok SECRET_KEY="
     assert weak_secret_reason(match.group(1).strip()) is not None

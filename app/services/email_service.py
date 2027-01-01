@@ -19,7 +19,7 @@ import os
 import re
 import smtplib
 import threading
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 
@@ -40,7 +40,7 @@ _EMAIL_PATTERN = re.compile(r"^[^@\s<>,;\"']+@[^@\s<>,;\"']+\.[^@\s<>,;\"']+$")
 
 
 def _now(moment=None):
-    return (moment or datetime.now(timezone.utc)).strftime("%Y-%m-%d %H:%M:%S")
+    return (moment or datetime.now(UTC)).strftime("%Y-%m-%d %H:%M:%S")
 
 
 def normalize_email(value):
@@ -188,7 +188,7 @@ def send_message(recipient, subject, body):
     finally:
         try:
             server.quit()
-        except Exception:
+        except Exception:  # noqa: BLE001, S110 - ukončenie SMTP spojenia je best-effort.
             pass
 
 
@@ -225,7 +225,7 @@ def enqueue_email(recipient, subject, body, commit=True):
             db.session.flush()
 
         return row.id
-    except Exception:
+    except Exception:  # chyba fronty nesmie zhodiť volajúcu operáciu.
         db.session.rollback()
         logger.exception("E-mail sa nepodarilo uložiť do fronty.")
 
@@ -242,7 +242,7 @@ def process_outbox(limit=50, now=None):
     if not smtp_configured():
         return result
 
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     now_text = _now(now)
 
     # Zaseknuté (proces spadol počas odosielania) vrátime späť do frontu.
@@ -283,7 +283,7 @@ def process_outbox(limit=50, now=None):
 
         try:
             send_message(row.recipient, row.subject, row.body)
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - zachytí všetky chyby transportu.
             row.attempts += 1
             row.last_error = str(error)[:250]
             row.updated_at = now_text
@@ -333,7 +333,7 @@ def prune_sent(days):
 
     from sqlalchemy import delete
 
-    cutoff = _now(datetime.now(timezone.utc) - timedelta(days=days))
+    cutoff = _now(datetime.now(UTC) - timedelta(days=days))
     result = db.session.execute(
         delete(EmailOutbox).where(
             EmailOutbox.status == "sent", EmailOutbox.sent_at < cutoff
@@ -363,13 +363,13 @@ def start_email_worker(app, interval_seconds=30):
             try:
                 with app.app_context():
                     process_outbox()
-            except Exception:
+            except Exception:  # worker musí pokračovať aj po neočakávanej chybe.
                 logger.exception("Odosielač e-mailov narazil na chybu.")
             finally:
                 try:
                     with app.app_context():
                         db.session.remove()
-                except Exception:
+                except Exception:  # noqa: BLE001, S110 - cleanup nesmie zastaviť worker.
                     pass
 
             stop.wait(interval_seconds)

@@ -255,9 +255,8 @@ def test_summary_counts_drafts_and_published(pub_world):
 
 
 def test_publish_page_shows_state_and_actions(pub_world):
-    manager = login(pub_world, "mgr_a", "managerpass1")
     ids = pub_world.test_ids
-
+    manager = login(pub_world, "mgr_a", "managerpass1")
     html = manager.get(
         f"/shifts/publish?branch_id={ids['a']}&week_date=2026-09-23"
     ).get_data(as_text=True)
@@ -343,8 +342,6 @@ def test_shift_added_to_a_published_week_is_a_draft_until_republished(pub_world)
 
 def test_manager_sees_status_in_list_and_calendar(pub_world):
     manager = login(pub_world, "mgr_a", "managerpass1")
-    ids = pub_world.test_ids
-
     html = manager.get("/shifts?month=2026-09").get_data(as_text=True)
     assert "Koncept" in html and "Zverejnená" in html
 

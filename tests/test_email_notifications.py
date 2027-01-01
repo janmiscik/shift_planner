@@ -3,7 +3,8 @@
 import re
 import smtplib
 import time
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
+from typing import ClassVar
 
 import pytest
 
@@ -24,8 +25,8 @@ WEEK = f"{MON.strftime('%d.%m.')}–{(MON + timedelta(days=6)).strftime('%d.%m.%
 class FakeSMTP:
     """Nahrádza smtplib.SMTP / SMTP_SSL - nič sa neposiela do siete."""
 
-    instances = []
-    sent = []
+    instances: ClassVar[list] = []
+    sent: ClassVar[list] = []
     failures_left = 0
 
     def __init__(self, host, port, timeout=None):
@@ -228,7 +229,11 @@ def test_nothing_is_queued_when_smtp_is_not_configured(ew, monkeypatch):
 
     assert outbox(ew) == []
 
-    from app.services.email_service import enqueue_email, process_outbox, start_email_worker
+    from app.services.email_service import (
+        enqueue_email,
+        process_outbox,
+        start_email_worker,
+    )
 
     with ew.app_context():
         assert enqueue_email("a@b.sk", "x", "y") is None
@@ -263,7 +268,7 @@ def test_publishing_notifies_only_employees_who_can_receive(ew):
 def test_schedule_email_content(ew):
     publish(ew)
 
-    mail = [r for r in outbox(ew) if r["to"] == "anna@firma.sk"][0]
+    mail = next(r for r in outbox(ew) if r["to"] == "anna@firma.sk")
 
     assert mail["subject"] == f"Nový rozpis smien: {WEEK} (Košice)"
     assert "Dobrý deň, Anna," in mail["body"]
@@ -272,7 +277,7 @@ def test_schedule_email_content(ew):
     assert "https://plan.firma.sk/my-schedule" in mail["body"]          # bez dvojitého lomítka
     assert "https://plan.firma.sk/account/settings" in mail["body"]
 
-    cyril = [r for r in outbox(ew) if r["to"] == "cyril@firma.sk"][0]
+    cyril = next(r for r in outbox(ew) if r["to"] == "cyril@firma.sk")
     assert "Anna" not in cyril["body"].split("Dobrý deň")[1].split("\n", 1)[1]   # cudzie smeny nie
     assert "14:00–22:00" not in cyril["body"]
 
@@ -364,7 +369,7 @@ def test_failed_send_is_retried_with_backoff_and_eventually_gives_up(ew):
     publish(ew)
     FakeSMTP.failures_left = 999
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     result = process(ew, now=now)
     assert result == {"sent": 0, "retry": 2, "failed": 0}
@@ -393,7 +398,7 @@ def test_temporary_failure_then_success(ew):
     publish(ew)
     FakeSMTP.failures_left = 1
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     assert process(ew, now=now) == {"sent": 1, "retry": 1, "failed": 0}
 
     assert process(ew, now=now + timedelta(hours=1))["sent"] == 1
@@ -405,7 +410,7 @@ def test_stale_sending_rows_are_recovered_but_fresh_ones_are_left(ew):
     from app.orm_models import EmailOutbox
     from app.services.email_service import enqueue_email
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     with ew.app_context():
         stale = enqueue_email("stary@firma.sk", "stary", "b")
@@ -456,7 +461,7 @@ def test_counts_and_prune(ew):
     with ew.app_context():
         assert outbox_counts() == {"sent": 2}
 
-        old = (datetime.now(timezone.utc) - timedelta(days=40)).strftime("%Y-%m-%d %H:%M:%S")
+        old = (datetime.now(UTC) - timedelta(days=40)).strftime("%Y-%m-%d %H:%M:%S")
         row = db.session.query(EmailOutbox).first()
         row.sent_at = old
         db.session.commit()
@@ -470,7 +475,11 @@ def test_counts_and_prune(ew):
 # ---------------------------------------------------------------------
 
 def test_leave_request_notifies_branch_managers_and_decision_notifies_employee(ew):
-    from app.services.leave_request_service import approve_request, create_request, reject_request
+    from app.services.leave_request_service import (
+        approve_request,
+        create_request,
+        reject_request,
+    )
 
     ids = ew.test_ids
     start = (TODAY + timedelta(days=30)).isoformat()
@@ -547,7 +556,11 @@ def _swap_world(ew):
 
 
 def test_swap_flow_notifies_the_right_people(ew):
-    from app.services.shift_swap_service import approve_swap, colleague_respond, create_swap, reject_swap
+    from app.services.shift_swap_service import (
+        approve_swap,
+        colleague_respond,
+        create_swap,
+    )
 
     _swap_world(ew)
     ids = ew.test_ids
@@ -578,7 +591,11 @@ def test_swap_flow_notifies_the_right_people(ew):
 
 
 def test_swap_decline_and_rejection_notifications(ew):
-    from app.services.shift_swap_service import colleague_respond, create_swap, reject_swap
+    from app.services.shift_swap_service import (
+        colleague_respond,
+        create_swap,
+        reject_swap,
+    )
 
     _swap_world(ew)
     ids = ew.test_ids
@@ -739,7 +756,6 @@ def test_admin_sets_emails_for_staff_and_employee_accounts(ew):
     with ew.app_context():
         assert get_user_by_username("novy_mgr").email == "novy@firma.sk"
         user_id = get_user_by_username("novy_mgr").id
-        dana_id = get_user_by_username("emp_dana").id
 
     # Úprava s adresou; úprava BEZ poľa e-mail adresu nevymaže.
     post(admin, f"/users/edit/{user_id}", f"/users/edit/{user_id}", {
@@ -868,11 +884,9 @@ def test_manage_commands(ew, monkeypatch, capsys):
 # create_app zmazalo spoločnú testovaciu databázu).
 @pytest.mark.sqlite_only
 def test_email_status_and_send_emails_commands(monkeypatch, capsys, tmp_path):
-    from app.extensions import db
-    from app.web.app import create_app
-
     # Príkazy používajú predvolenú databázu -> dočasne ju nasmerujeme na test.
     import app.web.app as app_module
+    from app.extensions import db
 
     real_create_app = app_module.create_app
     monkeypatch.setattr(app_module, "create_app", lambda: real_create_app(database_path=tmp_path / "cmd.db"))

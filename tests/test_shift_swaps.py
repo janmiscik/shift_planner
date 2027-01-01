@@ -345,7 +345,7 @@ def test_counter_shift_cannot_be_in_another_open_swap(sw):
     propose(cyril, ids["sc2"], ids["anna"])
 
     propose(anna, ids["sa1"], ids["cyril"], wants_swap=True)
-    swap_id = [r for r in swaps(sw) if r[1] == ids["anna"]][0][0]
+    swap_id = next(r[0] for r in swaps(sw) if r[1] == ids["anna"])
 
     response = respond(cyril, swap_id, "accept", counter=ids["sc2"], follow=True)
     assert "už v inej otvorenej žiadosti" in response.get_data(as_text=True)
@@ -583,7 +583,7 @@ def test_approval_blocked_when_a_shift_changed_after_acceptance(sw):
     text = decide(login(sw, "mgr_a", "managerpass1"), swap_two, "approve", follow=True).get_data(as_text=True)
     assert "Smena už neexistuje" in text
     assert "sa2" not in text
-    assert [r[9] for r in swaps(sw) if r[0] == swap_two][0].startswith(D2.isoformat())
+    assert next(r[9] for r in swaps(sw) if r[0] == swap_two).startswith(D2.isoformat())
 
 
 def test_approval_blocked_when_an_employee_was_deactivated(sw):

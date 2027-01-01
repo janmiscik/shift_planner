@@ -12,7 +12,7 @@ za týždeň) a nakoniec ju vráti späť - nič sa nezapíše.
 """
 
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 
@@ -24,23 +24,23 @@ from app.orm_models import (
     ShiftTemplate,
     ShiftTemplateEntry,
 )
-from app.services.employee_service import get_employee
-from app.services.shift_service.timing import (
-    default_break_minutes,
-    default_break_start_time,
-    shift_datetime_range,
-    shift_work_intervals,
+from app.services.audit_service import suppressed
+from app.services.availability_service import (
+    rules_for_employees,
+    shift_conflicts,
 )
+from app.services.concurrency import lock_employee_for_write
+from app.services.employee_service import get_employee
 from app.services.shift_service import (
     auto_publish_enabled,
     get_shifts_in_range,
     validate_shift,
 )
-from app.services.audit_service import suppressed
-from app.services.concurrency import lock_employee_for_write
-from app.services.availability_service import (
-    rules_for_employees,
-    shift_conflicts,
+from app.services.shift_service.timing import (
+    default_break_minutes,
+    default_break_start_time,
+    shift_datetime_range,
+    shift_work_intervals,
 )
 from app.services.text_utils import same_name
 
@@ -316,7 +316,7 @@ def _run_plan(entries, target_monday, commit):
                         break_start_time=break_start_time,
                         shift_type=entry.shift_type,
                         department_id=entry.department_id,
-                        created_at=datetime.now(timezone.utc).strftime(
+                        created_at=datetime.now(UTC).strftime(
                             "%Y-%m-%d %H:%M:%S"
                         ),
                         published=published,
@@ -392,7 +392,7 @@ def save_template_from_week(name, branch_id, source_monday):
     template = ShiftTemplate(
         name=name,
         branch_id=branch_id,
-        created_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+        created_at=datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S"),
     )
 
     for entry in entries:

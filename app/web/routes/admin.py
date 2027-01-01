@@ -11,7 +11,21 @@ from flask_login import (
     login_user,
 )
 from wtforms.validators import DataRequired, Length, Optional
+
 from app.orm_models import ROLE_ADMIN, ROLE_MANAGER
+from app.services.auth_service import (
+    count_admins,
+    create_admin,
+    create_manager,
+    delete_user,
+    get_staff_users,
+    get_user_by_id,
+    set_password,
+    set_user_branches,
+    set_user_email,
+    set_username,
+    username_exists,
+)
 from app.services.branch_service import (
     add_branch,
     get_branch,
@@ -21,26 +35,11 @@ from app.services.branch_service import (
     update_branch,
 )
 from app.services.email_service import normalize_email
-from app.services.auth_service import (
-    set_user_email,
-    count_admins,
-    create_admin,
-    create_manager,
-    delete_user,
-    get_staff_users,
-    get_user_by_id,
-    set_password,
-    set_user_branches,
-    set_username,
-    username_exists,
-)
+from app.web.core import bp
 from app.web.forms import (
     BranchForm,
     StaffUserForm,
 )
-
-from app.web.core import bp
-
 
 # ---------------------------------------------------------------------
 # Pobočky (len admin)

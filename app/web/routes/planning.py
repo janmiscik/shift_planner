@@ -1,6 +1,7 @@
 """Plánovanie týždňa: kopírovanie týždňa, zverejnenie a šablóny smien."""
 
 from datetime import date, timedelta
+
 from flask import (
     flash,
     redirect,
@@ -10,8 +11,15 @@ from flask import (
 from flask_login import (
     current_user,
 )
+
+from app.services.access_service import (
+    accessible_branch_ids,
+)
 from app.services.audit_service import (
     record_event,
+)
+from app.services.branch_service import (
+    get_branch,
 )
 from app.services.publish_service import (
     publish_week,
@@ -29,19 +37,11 @@ from app.services.week_plan_service import (
     save_template_from_week,
     week_label,
 )
-from app.services.access_service import (
-    accessible_branch_ids,
-)
-from app.services.branch_service import (
-    get_branch,
-)
-
 from app.web.core import bp
 from app.web.helpers import (
     _accessible_branches,
     _branch_in_access,
 )
-
 
 # ---------------------------------------------------------------------
 # Plánovanie týždňa: kopírovanie týždňa a šablóny smien
@@ -256,7 +256,7 @@ def save_shift_template_page():
     elif source is None:
         flash("Zadaj platný dátum týždňa.", "error")
     else:
-        template_id, error = save_template_from_week(
+        _, error = save_template_from_week(
             request.form.get("name"), branch_id, source
         )
 
