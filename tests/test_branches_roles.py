@@ -886,6 +886,8 @@ def test_every_endpoint_has_an_explicit_permission_decision(world):
         "main.edit_employment_relationship_page",
         "main.edit_employee_page",
         "main.edit_user_page",
+        "main.generate_employee_calendar_feed",
+        "main.revoke_employee_calendar_feed",
         "main.toggle_branch_page",
         "main.toggle_department_page",
         "main.toggle_employee_page",

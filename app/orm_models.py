@@ -18,6 +18,7 @@ môže spravovať; admin vidí všetky pobočky.
 """
 
 from flask_login import UserMixin
+from sqlalchemy import Index
 from sqlalchemy.ext.associationproxy import association_proxy
 
 from app.extensions import db
@@ -63,6 +64,13 @@ class Branch(db.Model):
 
 class Employee(db.Model):
     __tablename__ = "employees"
+    __table_args__ = (
+        Index(
+            "uq_employees_calendar_feed_token_hash",
+            "calendar_feed_token_hash",
+            unique=True,
+        ),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
     first_name = db.Column(db.String, nullable=False)
@@ -77,6 +85,10 @@ class Employee(db.Model):
     # pre mladistvých podľa Zákonníka práce. Staršie záznamy môžu byť NULL.
     birth_date = db.Column(db.String, nullable=True)
     active = db.Column(db.Integer, nullable=False, default=1)
+    # Ukladá sa iba SHA-256 odtlačok tajného tokenu kalendárového odberu.
+    calendar_feed_token_hash = db.Column(
+        db.String(64), nullable=True
+    )
     branch_id = db.Column(
         db.Integer,
         db.ForeignKey("branches.id", ondelete="RESTRICT"),

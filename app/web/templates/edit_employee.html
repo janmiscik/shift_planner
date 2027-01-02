@@ -37,6 +37,31 @@
 
 </div>
 
+<div class="card">
+    <h2>Odber smien v kalendári</h2>
+    <p>
+        Vytvor súkromný odkaz na automatický odber zverejnených smien.
+        Odkaz vlož v kalendári ako odber kalendára (nie ako jednorazový import).
+        Každý nový odkaz zruší predchádzajúci.
+    </p>
+    {% if calendar_feed_enabled %}
+        <p><strong>Odberový odkaz je aktívny.</strong></p>
+        <form method="post" action="/employees/{{ employee.id }}/calendar-feed/generate" style="display:inline-block;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-secondary">Vygenerovať nový odkaz</button>
+        </form>
+        <form method="post" action="/employees/{{ employee.id }}/calendar-feed/revoke" style="display:inline-block;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-secondary">Zrušiť odkaz</button>
+        </form>
+    {% else %}
+        <p>Odberový odkaz zatiaľ nie je vytvorený.</p>
+        <form method="post" action="/employees/{{ employee.id }}/calendar-feed/generate">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-secondary">Vytvoriť súkromný ICS odkaz</button>
+        </form>
+    {% endif %}
+</div>
 
 <div class="card">
 

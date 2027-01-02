@@ -298,6 +298,12 @@ RECIPES = {
             {"shift_date": "{wednesday}", "start_time": "06:00", "end_time": "14:00"}, kind="json"),
     ]),
     "export_employee_shifts_ics": Recipe([Req("GET", "/employees/{employee_id}/export.ics")]),
+    "generate_employee_calendar_feed": Recipe([
+        Req("POST", "/employees/{employee_id}/calendar-feed/generate"),
+    ], legit="admin"),
+    "revoke_employee_calendar_feed": Recipe([
+        Req("POST", "/employees/{employee_id}/calendar-feed/revoke"),
+    ], legit="admin", legit_changes_state=False),
     "approve_leave_request_page": Recipe([Req("POST", "/leave-requests/{request_id}/approve", {"decision_note": "ok"})]),
     "reject_leave_request_page": Recipe([Req("POST", "/leave-requests/{request_id}/reject", {"decision_note": "nie"})]),
     "delete_shift_page": Recipe([Req("POST", "/shifts/delete/{shift_id}")]),
@@ -460,8 +466,10 @@ def test_the_legitimate_user_can_do_the_same_on_own_objects(fresh_app, name, ind
 
     if request.method == "GET":
         assert response.status_code == request.legit_status
-    else:
+    elif recipe.legit_changes_state:
         assert before != after, f"{username}: {request.url} nič nezmenilo (zlá požiadavka?)"
+    else:
+        assert before == after, f"{username}: {request.url} neočakávane zmenilo stav"
 
 
 # ---------------------------------------------------------------------
@@ -471,7 +479,7 @@ def test_the_legitimate_user_can_do_the_same_on_own_objects(fresh_app, name, ind
 # Trasy, ktorých parameter NIE JE ID objektu z databázy, ale podpísaný
 # token (obsahuje len ID vlastného účtu a overuje sa voči prihlásenému
 # používateľovi) - nepatria do matice izolácie pobočiek.
-_TOKEN_ROUTES = {"verify_email_page"}
+_TOKEN_ROUTES = {"verify_email_page", "employee_calendar_feed_ics"}
 
 
 def test_every_route_with_an_object_id_is_in_the_matrix(attack_app):

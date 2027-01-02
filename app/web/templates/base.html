@@ -260,7 +260,12 @@
                                 </span>
 
                                 <span>
-                                    {{ message }}
+                                    {% if category == "calendar_feed" %}
+                                        <strong>Súkromný ICS odkaz (skopíruj):</strong><br>
+                                        <code>{{ message }}</code>
+                                    {% else %}
+                                        {{ message }}
+                                    {% endif %}
                                 </span>
                             </div>
 

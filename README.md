@@ -19,9 +19,8 @@ Webová aplikácia (Flask) na plánovanie pracovných zmien zamestnancov.
   na oddelenie),
 - interaktívny kalendár (FullCalendar) s presúvaním smien
   metódou drag-and-drop, filtrom podľa oddelenia/zamestnanca,
-- export harmonogramu do Excelu (.xlsx), PDF a iCalendar (.ics -
-  zamestnanec si svoje smeny vie naimportovať do Google Kalendára
-  alebo Outlooku cez `/employees/<id>/export.ics`),
+- export harmonogramu do Excelu (.xlsx), PDF a iCalendar (.ics),
+  vrátane súkromného odkazu na automatický odber zverejnených smien zamestnanca,
 - CSRF ochrana a backendová validácia formulárov (Flask-WTF),
 - viac pobočiek (každé oddelenie a zamestnanec patrí do jednej
   pobočky) a tri role - administrátor (všetko), manažér (smeny a
@@ -534,12 +533,11 @@ Týždenný nepretržitý odpočinok podľa § 93 ešte nie je automaticky
 kontrolovaný. Prehľad hodín je podklad pre mzdy, nie náhrada mzdového
 systému ani právneho posúdenia konkrétneho pracovného režimu.
 
-## Export smien konkrétneho zamestnanca (.ics)
+## Export a odber smien zamestnanca (.ics)
 
-Na stránke úpravy zamestnanca (`/employees/edit/<id>`) je tlačidlo
-"⬇ Export jeho zmien (.ics)" - stiahne len smeny TOHTO zamestnanca
-vo formáte, ktorý sa dá priamo naimportovať/prihlásiť na odber v
-Google Kalendári, Outlooku alebo Apple Kalendári.
+Na stránke úpravy zamestnanca (`/employees/edit/<id>`) zostáva jednorazové stiahnutie jeho smien cez tlačidlo „Export jeho zmien (.ics)“. Navyše môže administrátor vytvoriť súkromný odberový odkaz. Ten zobrazuje iba zverejnené smeny daného zamestnanca a možno ho pridať ako odber kalendára v Google Kalendári, Outlooku alebo Apple Kalendári.
+
+Odkaz obsahuje náhodný tajný token; v databáze sa ukladá iba jeho SHA-256 odtlačok. Opätovné vytvorenie odkazu zneplatní predchádzajúci a administrátor ho môže kedykoľvek zrušiť. Kým odkaz existuje, každý, kto ho pozná, môže čítať daný rozvrh - treba s ním preto zaobchádzať ako s heslom.
 
 ## Zálohovanie databázy
 
