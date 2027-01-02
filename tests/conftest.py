@@ -17,6 +17,8 @@ import os
 
 import pytest
 
+from tests.basic_helpers import _extract_csrf_token
+
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "").strip()
 
 if TEST_DATABASE_URL:
@@ -154,3 +156,53 @@ def pytest_configure(config):
         "sqlite_only: test funguje len na SQLite (preskočí sa pri "
         "TEST_DATABASE_URL)",
     )
+
+
+
+# Fixture pôvodne definovaná v test_basic.py; spoločná pre rozdelené moduly.
+@pytest.fixture
+def client(tmp_path):
+    """Flask test client s dočasnou, prázdnou databázou pre každý test.
+
+    Appka sa vytvára nanovo pre KAŽDÝ test cez ``create_app()``
+    (application factory) s vlastnou dočasnou cestou k SQLite súboru
+    - vďaka tomu má každý test naozaj izolovanú databázu aj so
+    SQLAlchemy (ktoré si engine viaže na konkrétnu appku pri jej
+    vytvorení).
+
+    Automaticky sa prihlási ako administrátor (``testmanager`` - názov
+    ostal z čias, keď bol jediným typom účtu manažér), keďže všetky
+    routy okrem /login vyžadujú prihlásenie - testy zamerané priamo na
+    prihlasovanie/role si robia vlastné prihlásenie/odhlásenie.
+    """
+
+    db_path = tmp_path / "test_shift_planner.db"
+
+    from app.extensions import db
+    from app.web.app import create_app
+
+    flask_app = create_app(database_path=db_path)
+    flask_app.config.update(TESTING=True, WTF_CSRF_ENABLED=True)
+
+    with flask_app.app_context():
+        db.create_all()
+
+        from app.services.auth_service import create_admin
+
+        create_admin("testmanager", "testpassword123")
+
+    with flask_app.test_client() as test_client:
+        login_page = test_client.get("/login")
+        token = _extract_csrf_token(login_page.get_data(as_text=True))
+
+        test_client.post(
+            "/login",
+            data={
+                "csrf_token": token,
+                "username": "testmanager",
+                "password": "testpassword123",
+            },
+            follow_redirects=True,
+        )
+
+        yield test_client
