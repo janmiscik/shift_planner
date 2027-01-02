@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import select
 
 from app.extensions import db
-from app.orm_models import Department, Shift
+from app.orm_models import Department, EmploymentWorkSchedule, Shift
 from app.services.shift_service.timing import (
     default_break_minutes,
     default_break_start_time,
@@ -252,22 +252,154 @@ def _effective_relationship_weekly_limit(employee_id, employee, relationship):
 
     relationships = get_employee_employment_relationships(employee_id)
     if len(relationships) <= 1:
-        if employee.weekly_hours is not None:
-            return employee.weekly_hours
-        return relationship.weekly_hours if relationship is not None else None
+        # Pri jedinom vzťahu predstavujú obe hodnoty ten istý fond:
+        # Employee.weekly_hours zachováva kompatibilitu so staršími
+        # administračnými/importnými operáciami a fond vzťahu je novým
+        # explicitným nastavením. Použijeme konzervatívnejšiu hodnotu,
+        # aby zmena jednej z nich nemohla neúmyselne zvýšiť limit.
+        employee_limit = employee.weekly_hours
+        relationship_limit = (
+            relationship.weekly_hours if relationship is not None else None
+        )
+        available_limits = [
+            float(value)
+            for value in (employee_limit, relationship_limit)
+            if value is not None
+        ]
+        return min(available_limits) if available_limits else None
 
     if relationship is not None:
         return relationship.weekly_hours
     return employee.weekly_hours
 
 
+def _calendar_adjusted_weekly_limit(
+    employee_id, relationship_id, shift_date, fallback_limit,
+    candidate_work_date=None,
+):
+    """Upraví týždenný fond o sviatky a dovolenku podľa pracovného týždňa."""
+    if relationship_id is None:
+        return float(fallback_limit) if fallback_limit is not None else None
+
+    from app.orm_models import Absence, EmploymentRelationship
+    from app.services.employment_service import (
+        get_employee_employment_relationships,
+    )
+    from app.services.holiday_service import is_public_holiday
+
+    # Pri jedinom pracovnom vzťahu zostáva Employee.weekly_hours
+    # kompatibilným autoritatívnym fondom pre staršie administračné/importné
+    # operácie. Pri viacerých vzťahoch sa vždy použije fond konkrétneho
+    # vzťahu a jeho časovo platného rozvrhu.
+    use_legacy_employee_limit = (
+        len(get_employee_employment_relationships(employee_id)) <= 1
+    )
+
+    relationship = db.session.get(EmploymentRelationship, relationship_id)
+    if relationship is None:
+        return float(fallback_limit) if fallback_limit is not None else None
+
+    schedules = db.session.execute(
+        select(EmploymentWorkSchedule)
+        .where(
+            EmploymentWorkSchedule.employment_relationship_id == relationship_id
+        )
+        .order_by(EmploymentWorkSchedule.valid_from, EmploymentWorkSchedule.id)
+    ).scalars().all()
+    if not schedules:
+        return float(fallback_limit) if fallback_limit is not None else None
+
+    monday_value, _ = week_bounds(shift_date)
+    monday = date.fromisoformat(monday_value)
+    valid_from = (
+        date.fromisoformat(relationship.valid_from)
+        if relationship.valid_from else date.min
+    )
+    valid_to = (
+        date.fromisoformat(relationship.valid_to)
+        if relationship.valid_to else date.max
+    )
+    week_end = monday + timedelta(days=6)
+    vacation_rows = db.session.execute(
+        select(Absence.start_date, Absence.end_date).where(
+            Absence.employee_id == int(employee_id),
+            Absence.absence_type == "Dovolenka",
+            Absence.start_date <= week_end.isoformat(),
+            Absence.end_date >= monday.isoformat(),
+        )
+    ).all()
+    vacation_dates = set()
+    for start_value, end_value in vacation_rows:
+        start_day = max(date.fromisoformat(start_value), monday)
+        end_day = min(date.fromisoformat(end_value), week_end)
+        current_day = start_day
+        while current_day <= end_day:
+            vacation_dates.add(current_day.isoformat())
+            current_day += timedelta(days=1)
+
+    holiday_shift_query = select(Shift.shift_date).where(
+        Shift.employee_id == int(employee_id),
+        Shift.shift_date.between(monday.isoformat(), week_end.isoformat()),
+    )
+    if relationship.is_default == 1:
+        holiday_shift_query = holiday_shift_query.where(
+            (Shift.employment_relationship_id == relationship_id)
+            | (Shift.employment_relationship_id.is_(None))
+        )
+    else:
+        holiday_shift_query = holiday_shift_query.where(
+            Shift.employment_relationship_id == relationship_id
+        )
+    worked_holiday_dates = set(
+        db.session.execute(holiday_shift_query).scalars().all()
+    )
+    if candidate_work_date is not None:
+        worked_holiday_dates.add(str(candidate_work_date))
+
+    total = 0.0
+
+    for offset in range(7):
+        day = monday + timedelta(days=offset)
+        if day < valid_from or day > valid_to:
+            continue
+        active_schedule = None
+        for schedule in schedules:
+            if schedule.valid_from <= day.isoformat():
+                active_schedule = schedule
+            else:
+                break
+        if active_schedule is None:
+            # Bez historického nastavenia sa radšej zachová pôvodný limit,
+            # než by sa neznámy rozvrh odhadoval.
+            return float(fallback_limit) if fallback_limit is not None else None
+
+        weekdays = active_schedule.working_weekdays
+        weekday_count = weekdays.count("1")
+        if not weekday_count or weekdays[day.weekday()] != "1":
+            continue
+        weekly_hours = (
+            fallback_limit
+            if use_legacy_employee_limit
+            else active_schedule.weekly_hours
+        )
+        daily_hours = float(weekly_hours) / weekday_count
+        is_vacation = day.isoformat() in vacation_dates
+        worked_on_holiday = day.isoformat() in worked_holiday_dates
+        if (not is_public_holiday(day) or worked_on_holiday) and not is_vacation:
+            total += daily_hours
+
+    return round(max(0.0, total), 4)
+
+
 def get_employee_weekly_hours_status(
     employee_id, shift_date, employment_relationship_id=None
 ):
-    """Vráti stav fondu pre konkrétny pracovný vzťah v danom týždni.
+    """Vráti upravený stav fondu konkrétneho vzťahu v danom týždni.
 
-    Ak osoba ešte nemá pracovný vzťah (starý/importovaný záznam),
-    zachová sa pôvodná kontrola fondu zamestnanca.
+    Sviatok bez odpracovanej smeny a schválená dovolenka v pravidelný
+    pracovný deň znižujú limit. Pri sviatočnej smene sa limit neznižuje.
+    Ak osoba ešte nemá historické nastavenie rozvrhu, zachová sa pôvodný
+    limit bez odhadovania pracovných dní.
     """
 
     from app.services.employee_service import get_employee
@@ -296,12 +428,15 @@ def get_employee_weekly_hours_status(
     )
     if limit_value is None:
         return None
-
-    limit = float(limit_value)
+    limit = _calendar_adjusted_weekly_limit(
+        employee_id, relationship_id, shift_date, limit_value
+    )
+    if limit is None:
+        return None
     used = get_scheduled_hours_in_week_for_relationship(
         employee_id, relationship_id, shift_date
     )
-    percent = (used / limit * 100) if limit else 0
+    percent = (used / limit * 100) if limit else (100 if used else 0)
 
     if percent > 100:
         status = "over"
@@ -523,6 +658,13 @@ def validate_shift(
             employee_id, employee, relationship
         )
         if employee is not None else None
+    )
+    relationship_limit = (
+        _calendar_adjusted_weekly_limit(
+            employee_id, resolved_relationship_id, shift_date,
+            relationship_limit, candidate_work_date=str(shift_date),
+        )
+        if relationship_limit is not None else None
     )
     already_scheduled_for_relationship = (
         get_scheduled_hours_in_week_for_relationship(

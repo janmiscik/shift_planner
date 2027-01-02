@@ -41,6 +41,27 @@
             {% for error in form.weekly_hours.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
         </div>
 
+        <hr>
+        <h2>Pracovný týždeň a fond</h2>
+        <p><small>Vyber pravidelné pracovné dni tohto pracovného vzťahu. Týždenný fond sa rovnomerne rozdelí medzi vybrané dni (napr. 20 h pri 4 dňoch = 5 h/deň). Sviatok a dovolenka znížia fond iba vtedy, ak pripadnú na vybraný pracovný deň. Každá zmena sa uloží s dátumom platnosti, aby sa nemenili staršie obdobia.</small></p>
+        <div class="form-group">
+            <label for="schedule_valid_from">Fond a pracovné dni platné od</label>
+            <input type="date" id="schedule_valid_from" name="schedule_valid_from" value="{{ form.schedule_valid_from.data.isoformat() if form.schedule_valid_from.data else '' }}">
+            {% for error in form.schedule_valid_from.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </div>
+        <div class="form-group">
+            <span class="form-label">Pravidelné pracovné dni</span>
+            <div style="display:flex;flex-wrap:wrap;gap:12px;">
+                {% for value, label in form.working_weekdays.choices %}
+                    <label style="font-weight:normal;">
+                        <input type="checkbox" name="working_weekdays" value="{{ value }}" {% if value in (form.working_weekdays.data or []) %}checked{% endif %}>
+                        {{ label }}
+                    </label>
+                {% endfor %}
+            </div>
+            {% for error in form.working_weekdays.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </div>
+
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;">
             <div class="form-group">
                 <label for="valid_from">Platný od</label>

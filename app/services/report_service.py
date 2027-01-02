@@ -23,7 +23,11 @@ from decimal import Decimal
 from sqlalchemy import select
 
 from app.extensions import db
-from app.orm_models import EmploymentPayRate, EmploymentRelationship
+from app.orm_models import (
+    EmploymentPayRate,
+    EmploymentRelationship,
+    EmploymentWorkSchedule,
+)
 from app.services.absence_service import get_absences_in_range
 from app.services.calendar_service import month_bounds
 from app.services.employee_service import get_employees
@@ -247,6 +251,11 @@ class EmployeeHours:
     absence_days: dict = field(
         default_factory=lambda: {name: 0 for name in ABSENCE_COLUMNS}
     )
+    fund_hours: float = 0.0
+    holiday_reduction_hours: float = 0.0
+    vacation_reduction_hours: float = 0.0
+    adjusted_fund_hours: float = 0.0
+    fund_complete: bool = True
 
     @property
     def total_premiums(self):
@@ -314,6 +323,24 @@ def build_hours_report(year, month, branch_ids=None, only_published=False):
         )
     ).scalars().all() if employee_ids else []
     relationships_by_id = {item.id: item for item in relationships}
+    relationship_ids_for_fund = list(relationships_by_id)
+    work_schedules = db.session.execute(
+        select(EmploymentWorkSchedule)
+        .where(
+            EmploymentWorkSchedule.employment_relationship_id.in_(
+                relationship_ids_for_fund
+            )
+        )
+        .order_by(
+            EmploymentWorkSchedule.employment_relationship_id,
+            EmploymentWorkSchedule.valid_from,
+        )
+    ).scalars().all() if relationship_ids_for_fund else []
+    schedules_by_relationship = {}
+    for schedule in work_schedules:
+        schedules_by_relationship.setdefault(
+            schedule.employment_relationship_id, []
+        ).append(schedule)
     default_relationship_ids = {
         item.employee_id: item.id for item in relationships if item.is_default == 1
     }
@@ -343,6 +370,7 @@ def build_hours_report(year, month, branch_ids=None, only_published=False):
         return selected
 
     details = []
+    worked_dates_by_relationship = {}
 
     for shift in shifts:
         employee_id = shift.employee_id
@@ -369,6 +397,10 @@ def build_hours_report(year, month, branch_ids=None, only_published=False):
         relationship = relationships_by_id.get(relationship_id)
         if relationship is not None and relationship.employee_id != employee_id:
             relationship = None
+        if relationship is not None:
+            worked_dates_by_relationship.setdefault(relationship.id, set()).add(
+                shift.shift_date
+            )
         pay_rate = rate_for(relationship.id, shift.shift_date) if relationship else None
         hourly_wage = pay_rate.hourly_wage if pay_rate else None
         average_earnings = (
@@ -446,6 +478,7 @@ def build_hours_report(year, month, branch_ids=None, only_published=False):
             }
         )
 
+    vacation_dates_by_employee = {}
     for absence in get_absences_in_range(first_iso, last_iso, branch_ids):
         employee_id = absence.employee_id
 
@@ -461,6 +494,71 @@ def build_hours_report(year, month, branch_ids=None, only_published=False):
 
         if key:
             row.absence_days[key] += days
+        if absence.absence_type == "Dovolenka":
+            vacation_dates = vacation_dates_by_employee.setdefault(
+                employee_id, set()
+            )
+            current = start
+            while current <= end:
+                vacation_dates.add(current)
+                current += timedelta(days=1)
+
+    # Mesačný fond sa počíta samostatne pre každý pracovný vzťah a jeho
+    # časovo platnú verziu. Sviatok a dovolenka sa odpočítajú iba v
+    # pravidelný pracovný deň daného vzťahu; sviatok má prednosť pred dovolenkou.
+    for employee_id, row in rows.items():
+        for relationship in (
+            item for item in relationships if item.employee_id == employee_id
+        ):
+            if relationship.weekly_hours is None:
+                continue
+            parsed_valid_from = (
+                date.fromisoformat(relationship.valid_from)
+                if relationship.valid_from else date.min
+            )
+            parsed_valid_to = (
+                date.fromisoformat(relationship.valid_to)
+                if relationship.valid_to else date.max
+            )
+            if parsed_valid_to < first_day or parsed_valid_from > last_day:
+                continue
+            schedules = schedules_by_relationship.get(relationship.id, ())
+            if not schedules:
+                if relationship.weekly_hours is not None:
+                    row.fund_complete = False
+                continue
+            day = first_day
+            while day <= last_day:
+                if day < parsed_valid_from or day > parsed_valid_to:
+                    day += timedelta(days=1)
+                    continue
+                active_schedule = None
+                for schedule in schedules:
+                    if schedule.valid_from <= day.isoformat():
+                        active_schedule = schedule
+                    else:
+                        break
+                if active_schedule is None:
+                    row.fund_complete = False
+                    day += timedelta(days=1)
+                    continue
+                weekdays = active_schedule.working_weekdays
+                working_weekday_count = weekdays.count("1")
+                if working_weekday_count and weekdays[day.weekday()] == "1":
+                    daily_hours = active_schedule.weekly_hours / working_weekday_count
+                    row.fund_hours += daily_hours
+                    if is_public_holiday(day):
+                        if day.isoformat() not in worked_dates_by_relationship.get(
+                            relationship.id, set()
+                        ):
+                            row.holiday_reduction_hours += daily_hours
+                    elif day in vacation_dates_by_employee.get(employee_id, set()):
+                        row.vacation_reduction_hours += daily_hours
+                day += timedelta(days=1)
+        row.adjusted_fund_hours = max(
+            0.0, row.fund_hours - row.holiday_reduction_hours
+            - row.vacation_reduction_hours
+        )
 
     ordered = sorted(
         rows.values(), key=lambda r: (r.name.split(" ", 1)[-1].casefold(), r.name.casefold())
@@ -498,6 +596,11 @@ def build_hours_report(year, month, branch_ids=None, only_published=False):
 
         for name in ABSENCE_COLUMNS:
             totals.absence_days[name] += row.absence_days[name]
+        totals.fund_hours += row.fund_hours
+        totals.holiday_reduction_hours += row.holiday_reduction_hours
+        totals.vacation_reduction_hours += row.vacation_reduction_hours
+        totals.adjusted_fund_hours += row.adjusted_fund_hours
+        totals.fund_complete = totals.fund_complete and row.fund_complete
 
     details.sort(
         key=lambda d: (
@@ -539,6 +642,10 @@ OVERVIEW_HEADERS = [
     "PN (prac. dní)",
     "OČR (prac. dní)",
     "Náhradné voľno (prac. dní)",
+    "Fond pred odpočtom (h)",
+    "Sviatky - odpočet (h)",
+    "Dovolenka - odpočet (h)",
+    "Fond po odpočte (h)",
 ]
 
 DETAIL_HEADERS = [
@@ -618,6 +725,15 @@ NOTES = [
         "Pracovný deň = pondelok až piatok mimo štátnych sviatkov SR; v "
         "absenciách sa počítajú pracovné dni, ktoré spadajú do mesiaca."
     ),
+    (
+        "Fond pracovného vzťahu sa počíta z časovo platného týždenného fondu "
+        "a vybraných pravidelných pracovných dní. Sviatok a dovolenka znižujú "
+        "fond iba vtedy, ak pripadnú na takýto deň a sviatok sa neodpočíta, "
+        "ak sa v danom pracovnom vzťahu na sviatok odpracovala smena. Sviatok "
+        "a dovolenka v "
+        "rovnaký deň sa neodpočítajú dvakrát. Staršie obdobia pred prvým "
+        "záznamom fondu sa označia ako nedostupné."
+    ),
     "Prehľad je podklad - výsledné mzdové nároky určuje mzdová účtovníčka.",
 ]
 
@@ -639,6 +755,10 @@ def _overview_row(row):
         round(row.holiday_premium, 2) if row.holiday_premium_complete else "—",
         round(row.total_premiums, 2) if row.total_premiums_complete else "—",
         *(row.absence_days[name] for name in ABSENCE_COLUMNS),
+        round(row.fund_hours, 2) if row.fund_complete else "—",
+        round(row.holiday_reduction_hours, 2) if row.fund_complete else "—",
+        round(row.vacation_reduction_hours, 2) if row.fund_complete else "—",
+        round(row.adjusted_fund_hours, 2) if row.fund_complete else "—",
     ]
 
 

@@ -175,6 +175,12 @@ class EmploymentRelationship(db.Model):
         "Employee", back_populates="employment_relationships"
     )
     shifts = db.relationship("Shift", back_populates="employment_relationship")
+    work_schedules = db.relationship(
+        "EmploymentWorkSchedule",
+        back_populates="employment_relationship",
+        cascade="all, delete-orphan",
+        order_by="EmploymentWorkSchedule.valid_from",
+    )
     pay_rates = db.relationship(
         "EmploymentPayRate",
         back_populates="employment_relationship",
@@ -187,6 +193,34 @@ class EmploymentRelationship(db.Model):
             f"<EmploymentRelationship {self.id} employee={self.employee_id} "
             f"{self.relationship_type} {self.title!r}>"
         )
+
+
+class EmploymentWorkSchedule(db.Model):
+    """Historické nastavenie týždenného fondu a pravidelných pracovných dní."""
+
+    __tablename__ = "employment_work_schedules"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "employment_relationship_id", "valid_from",
+            name="uq_employment_work_schedule_valid_from",
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    employment_relationship_id = db.Column(
+        db.Integer,
+        db.ForeignKey("employment_relationships.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    valid_from = db.Column(db.String, nullable=False)
+    weekly_hours = db.Column(db.Float, nullable=False)
+    # Pondelok až nedeľa; napr. 1111100 = pondelok až piatok.
+    working_weekdays = db.Column(db.String(7), nullable=False, default="1111100")
+
+    employment_relationship = db.relationship(
+        "EmploymentRelationship", back_populates="work_schedules"
+    )
 
 
 class EmploymentPayRate(db.Model):

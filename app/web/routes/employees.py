@@ -59,6 +59,7 @@ from app.services.employment_service import (
     get_employee_employment_relationships,
     get_employment_pay_rates,
     get_employment_relationship,
+    get_employment_work_schedules,
     update_employment_relationship,
 )
 from app.services.export_service import (
@@ -239,6 +240,9 @@ def add_employment_relationship_page(employee_id):
         return "Zamestnanec neexistuje.", 404
 
     form = EmploymentRelationshipForm()
+    if request.method == "GET":
+        form.schedule_valid_from.data = date.today()
+        form.working_weekdays.data = ["0", "1", "2", "3", "4"]
     if form.validate_on_submit():
         try:
             add_employment_relationship(
@@ -247,6 +251,7 @@ def add_employment_relationship_page(employee_id):
                 form.valid_to.data, form.student_status_confirmed.data,
                 form.pay_valid_from.data, form.hourly_wage.data,
                 form.average_hourly_earnings.data, form.night_work_risk.data,
+                form.schedule_valid_from.data, form.working_weekdays.data,
             )
         except (ValueError, TypeError) as error:
             flash(str(error), "error")
@@ -282,6 +287,20 @@ def edit_employment_relationship_page(employee_id, relationship_id):
         form.student_status_confirmed.data = bool(
             relationship.student_status_confirmed
         )
+        work_schedules = get_employment_work_schedules(relationship_id)
+        if work_schedules:
+            latest_schedule = work_schedules[-1]
+            # Úprava fondu sa štandardne začne dnes; nikdy neprepíšeme
+            # dátum pôvodného záznamu a tým ani historické reporty.
+            form.schedule_valid_from.data = date.today()
+            form.working_weekdays.data = [
+                str(index) for index, selected in enumerate(
+                    latest_schedule.working_weekdays
+                ) if selected == "1"
+            ]
+        else:
+            form.schedule_valid_from.data = date.today()
+            form.working_weekdays.data = ["0", "1", "2", "3", "4"]
         pay_rates = get_employment_pay_rates(relationship_id)
         if pay_rates:
             latest_rate = pay_rates[0]
@@ -307,6 +326,7 @@ def edit_employment_relationship_page(employee_id, relationship_id):
                 form.student_status_confirmed.data,
                 form.pay_valid_from.data, form.hourly_wage.data,
                 form.average_hourly_earnings.data, form.night_work_risk.data,
+                form.schedule_valid_from.data, form.working_weekdays.data,
             )
         except (ValueError, TypeError) as error:
             flash(str(error), "error")

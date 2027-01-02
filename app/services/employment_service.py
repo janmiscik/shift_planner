@@ -10,7 +10,11 @@ from decimal import Decimal, InvalidOperation
 from sqlalchemy import select
 
 from app.extensions import db
-from app.orm_models import EmploymentPayRate, EmploymentRelationship
+from app.orm_models import (
+    EmploymentPayRate,
+    EmploymentRelationship,
+    EmploymentWorkSchedule,
+)
 
 RELATIONSHIP_TYPES = {
     "employment",
@@ -87,6 +91,81 @@ def _upsert_employment_pay_rate(
     rate.night_work_risk = 1 if night_work_risk else 0
     rate.created_at = datetime.now(UTC).isoformat()
     return rate
+
+
+def _normalise_working_weekdays(value):
+    """Normalizuje dni týždňa na 7 znakov (Po..Ne), aspoň jeden deň."""
+    if value in (None, ""):
+        return "1111100"
+    if isinstance(value, str):
+        if len(value) == 7 and set(value) <= {"0", "1"}:
+            result = value
+        else:
+            selected = {int(part) for part in value.split(",") if part != ""}
+            result = "".join("1" if day in selected else "0" for day in range(7))
+    else:
+        selected = {int(day) for day in value}
+        result = "".join("1" if day in selected else "0" for day in range(7))
+    if len(result) != 7 or set(result) - {"0", "1"} or "1" not in result:
+        raise ValueError("Vyber aspoň jeden pravidelný pracovný deň v týždni.")
+    return result
+
+
+def get_employment_work_schedules(relationship_id):
+    return db.session.execute(
+        select(EmploymentWorkSchedule)
+        .where(
+            EmploymentWorkSchedule.employment_relationship_id
+            == int(relationship_id)
+        )
+        .order_by(EmploymentWorkSchedule.valid_from, EmploymentWorkSchedule.id)
+    ).scalars().all()
+
+
+def _upsert_employment_work_schedule(
+    relationship_id, valid_from, weekly_hours, working_weekdays=None
+):
+    if weekly_hours is None:
+        return None
+    valid_from = _normalise_date(valid_from) or date.today().isoformat()
+    weekdays = _normalise_working_weekdays(working_weekdays)
+    schedule = db.session.execute(
+        select(EmploymentWorkSchedule).where(
+            EmploymentWorkSchedule.employment_relationship_id == int(relationship_id),
+            EmploymentWorkSchedule.valid_from == valid_from,
+        )
+    ).scalars().first()
+    if schedule is None:
+        schedule = EmploymentWorkSchedule(
+            employment_relationship_id=int(relationship_id), valid_from=valid_from,
+        )
+        db.session.add(schedule)
+    schedule.weekly_hours = float(weekly_hours)
+    schedule.working_weekdays = weekdays
+    return schedule
+
+
+def record_employment_work_schedule(
+    relationship_id, weekly_hours, working_weekdays=None, valid_from=None
+):
+    """Zaznamená novú časovo platnú verziu fondu a pracovných dní."""
+    if weekly_hours is None:
+        return None
+    if valid_from in (None, ""):
+        existing = get_employment_work_schedules(relationship_id)
+        weekdays = _normalise_working_weekdays(
+            working_weekdays if working_weekdays is not None
+            else (existing[-1].working_weekdays if existing else None)
+        )
+        if existing and existing[-1].weekly_hours == float(weekly_hours) and (
+            existing[-1].working_weekdays == weekdays
+        ):
+            return existing[-1]
+    schedule = _upsert_employment_work_schedule(
+        relationship_id, valid_from, weekly_hours, working_weekdays
+    )
+    db.session.commit()
+    return schedule
 
 
 def get_employment_pay_rates(relationship_id):
@@ -243,6 +322,8 @@ def add_employment_relationship(
     hourly_wage=None,
     average_hourly_earnings=None,
     night_work_risk=False,
+    schedule_valid_from=None,
+    working_weekdays=None,
 ):
     """Pridá pracovný vzťah a prípadné prvé mzdové údaje."""
 
@@ -284,6 +365,10 @@ def add_employment_relationship(
         relationship.id, pay_valid_from, hourly_wage,
         average_hourly_earnings, night_work_risk,
     )
+    _upsert_employment_work_schedule(
+        relationship.id, schedule_valid_from or valid_from,
+        weekly_hours, working_weekdays,
+    )
     db.session.commit()
     return relationship.id
 
@@ -300,6 +385,8 @@ def update_employment_relationship(
     hourly_wage=None,
     average_hourly_earnings=None,
     night_work_risk=False,
+    schedule_valid_from=None,
+    working_weekdays=None,
 ):
     relationship = get_employment_relationship(relationship_id)
     if relationship is None:
@@ -333,6 +420,23 @@ def update_employment_relationship(
     relationship.student_status_confirmed = (
         1 if student_status_confirmed else 0
     )
+    existing_schedules = get_employment_work_schedules(relationship.id)
+    current_schedule = existing_schedules[-1] if existing_schedules else None
+    current_weekdays = (
+        current_schedule.working_weekdays if current_schedule else "1111100"
+    )
+    requested_weekdays = _normalise_working_weekdays(
+        working_weekdays if working_weekdays is not None else current_weekdays
+    ) if weekly_hours is not None else None
+    schedule_changed = weekly_hours is not None and (
+        current_schedule is None
+        or float(current_schedule.weekly_hours) != float(weekly_hours)
+        or current_schedule.working_weekdays != requested_weekdays
+    )
+    if schedule_changed:
+        _upsert_employment_work_schedule(
+            relationship.id, schedule_valid_from, weekly_hours, requested_weekdays
+        )
     _upsert_employment_pay_rate(
         relationship.id, pay_valid_from, hourly_wage,
         average_hourly_earnings, night_work_risk,

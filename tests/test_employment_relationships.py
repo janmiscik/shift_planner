@@ -350,6 +350,18 @@ def test_migration_backfills_existing_shifts_and_templates(tmp_path):
         assert row["is_default"] == 1
         assert row["employment_relationship_id"] is not None
 
+        work_schedule = connection.execute(
+            sa.text(
+                "SELECT valid_from, weekly_hours, working_weekdays "
+                "FROM employment_work_schedules "
+                "WHERE employment_relationship_id = :relationship_id"
+            ),
+            {"relationship_id": row["employment_relationship_id"]},
+        ).mappings().one()
+        assert work_schedule["valid_from"] == "2027-01-01"
+        assert work_schedule["weekly_hours"] == 35
+        assert work_schedule["working_weekdays"] == "1111100"
+
         template_relationship_id = connection.execute(
             sa.text(
                 "SELECT employment_relationship_id "
@@ -414,21 +426,21 @@ def test_weekly_shift_limit_rejects_overrun_of_selected_relationship(tmp_path):
             employee_id, "employment", "Skladník", weekly_hours=15
         )
 
-        add_shift(employee_id, "2027-01-04", "06:00", "14:00", "Ranná")
-        add_shift(employee_id, "2027-01-05", "06:00", "14:00", "Ranná")
-        add_shift(employee_id, "2027-01-06", "06:00", "10:00", "Ranná")
+        add_shift(employee_id, "2027-01-11", "06:00", "14:00", "Ranná")
+        add_shift(employee_id, "2027-01-12", "06:00", "14:00", "Ranná")
+        add_shift(employee_id, "2027-01-13", "06:00", "10:00", "Ranná")
         add_shift(
-            employee_id, "2027-01-07", "06:00", "14:00", "Ranná",
+            employee_id, "2027-01-14", "06:00", "14:00", "Ranná",
             employment_relationship_id=second_id,
         )
         add_shift(
-            employee_id, "2027-01-08", "06:00", "13:00", "Ranná",
+            employee_id, "2027-01-15", "06:00", "13:00", "Ranná",
             employment_relationship_id=second_id,
         )
 
         errors = validate_shift(
             employee_id,
-            "2027-01-09",
+            "2027-01-16",
             "06:00",
             "08:00",
             employment_relationship_id=second_id,
@@ -465,9 +477,9 @@ def test_weekly_hours_status_is_scoped_to_relationship(tmp_path):
         )
 
         assert primary_status["used"] == 7.5
-        assert primary_status["limit"] == 20.0
+        assert primary_status["limit"] == 16.0
         assert second_status["used"] == 7.5
-        assert second_status["limit"] == 15.0
+        assert second_status["limit"] == 12.0
 
 
 def test_employee_multiskill_fund_is_independent_after_second_relationship(tmp_path):

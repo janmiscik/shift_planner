@@ -609,3 +609,112 @@ def test_monthly_report_calculates_relationship_specific_wage_and_holiday_bonus(
         assert anna.total_premiums == pytest.approx(108.75)
         assert anna.base_wage_complete is True
         assert anna.holiday_premium_complete is True
+
+
+def test_monthly_fund_is_reduced_per_relationship_for_holidays_and_vacation(hw):
+    from sqlalchemy import select
+
+    from app.extensions import db
+    from app.orm_models import EmploymentRelationship
+    from app.services.absence_service import add_absence
+    from app.services.employment_service import add_employment_relationship
+    from app.services.report_service import build_hours_report
+
+    employee_id = hw.test_ids["anna"]
+    with hw.app_context():
+        first = db.session.execute(
+            select(EmploymentRelationship).where(
+                EmploymentRelationship.employee_id == employee_id,
+                EmploymentRelationship.is_default == 1,
+            )
+        ).scalars().one()
+        first.weekly_hours = 20
+        first_schedule = first.work_schedules[-1]
+        first_schedule.valid_from = "2027-01-01"
+        first_schedule.weekly_hours = 20
+        first_schedule.working_weekdays = "1111100"
+        add_employment_relationship(
+            employee_id, "employment", "Druh práce 2", 15,
+            schedule_valid_from="2027-01-01",
+            working_weekdays=["0", "1", "2", "3", "4"],
+        )
+        # 6. január je sviatok a 4. január dovolenka. Ak by dovolenka
+        # prekrývala sviatok, deň by sa odpočítal iba ako sviatok.
+        add_absence(employee_id, "Dovolenka", "2027-01-04", "2027-01-06")
+
+        report = build_hours_report(2027, 1)
+        anna = next(row for row in report.rows if row.employee_id == employee_id)
+
+        # 21 pracovných dní × (4 h + 3 h) = 147 h pred odpočtom.
+        # 1. a 6. január: 2 sviatky × 7 h = 14 h.
+        # 4. a 5. január: 2 dni dovolenky × 7 h = 14 h.
+        # 6. január je zároveň v rozsahu dovolenky, ale odpočíta sa iba raz.
+        assert anna.fund_hours == pytest.approx(147)
+        assert anna.holiday_reduction_hours == pytest.approx(14)
+        assert anna.vacation_reduction_hours == pytest.approx(14)
+        assert anna.adjusted_fund_hours == pytest.approx(119)
+        assert anna.fund_complete is True
+
+
+def test_monthly_fund_respects_nonstandard_working_weekdays(hw):
+    from sqlalchemy import select
+
+    from app.extensions import db
+    from app.orm_models import EmploymentRelationship
+    from app.services.absence_service import add_absence
+    from app.services.report_service import build_hours_report
+
+    employee_id = hw.test_ids["anna"]
+    with hw.app_context():
+        relationship = db.session.execute(
+            select(EmploymentRelationship).where(
+                EmploymentRelationship.employee_id == employee_id,
+                EmploymentRelationship.is_default == 1,
+            )
+        ).scalars().one()
+        relationship.weekly_hours = 20
+        schedule = relationship.work_schedules[-1]
+        schedule.valid_from = "2027-01-01"
+        schedule.weekly_hours = 20
+        schedule.working_weekdays = "1111000"
+        add_absence(employee_id, "Dovolenka", "2027-01-04", "2027-01-04")
+        report = build_hours_report(2027, 1)
+        anna = next(row for row in report.rows if row.employee_id == employee_id)
+
+        # Štvordňový týždeň Po-Št: 20 h / 4 = 5 h denne.
+        # 1. január (piatok) fond neznižuje; 6. január (streda) áno.
+        assert anna.holiday_reduction_hours == pytest.approx(5)
+        assert anna.vacation_reduction_hours == pytest.approx(5)
+        assert anna.fund_complete is True
+
+
+def test_weekly_fund_status_reduces_for_vacation_and_public_holiday(hw):
+    from sqlalchemy import select
+
+    from app.extensions import db
+    from app.orm_models import EmploymentRelationship
+    from app.services.absence_service import add_absence
+    from app.services.shift_service import get_employee_weekly_hours_status
+
+    employee_id = hw.test_ids["anna"]
+    with hw.app_context():
+        relationship = db.session.execute(
+            select(EmploymentRelationship).where(
+                EmploymentRelationship.employee_id == employee_id,
+                EmploymentRelationship.is_default == 1,
+            )
+        ).scalars().one()
+        relationship.weekly_hours = 20
+        schedule = relationship.work_schedules[-1]
+        schedule.valid_from = "2027-01-01"
+        schedule.weekly_hours = 20
+        schedule.working_weekdays = "1111100"
+        add_absence(employee_id, "Dovolenka", "2027-01-04", "2027-01-06")
+
+        status = get_employee_weekly_hours_status(
+            employee_id, "2027-01-04", relationship.id
+        )
+
+        # 20 h mínus 8 h za dovolenku v pondelok a utorok a 4 h
+        # za sviatok v stredu.
+        assert status["limit"] == pytest.approx(8)

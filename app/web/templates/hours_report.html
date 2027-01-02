@@ -172,6 +172,10 @@
                     {% for name in absence_columns %}
                         <th>{{ name }}<br><small>prac. dní</small></th>
                     {% endfor %}
+                    <th>Fond pred odpočtom<br><small>hod.</small></th>
+                    <th>Sviatky<br><small>odpočet hod.</small></th>
+                    <th>Dovolenka<br><small>odpočet hod.</small></th>
+                    <th>Fond po odpočte<br><small>hod.</small></th>
                 </tr>
 
             </thead>
@@ -200,6 +204,14 @@
                         {% for name in absence_columns %}
                             <td>{{ row.absence_days[name] }}</td>
                         {% endfor %}
+                        {% if row.fund_complete %}
+                            <td>{{ h(row.fund_hours) }}</td>
+                            <td>{{ h(row.holiday_reduction_hours) }}</td>
+                            <td>{{ h(row.vacation_reduction_hours) }}</td>
+                            <td><strong>{{ h(row.adjusted_fund_hours) }}</strong></td>
+                        {% else %}
+                            <td colspan="4">— (chýba história fondu za celé obdobie)</td>
+                        {% endif %}
                     </tr>
 
                 {% endfor %}
@@ -224,6 +236,14 @@
                     {% for name in absence_columns %}
                         <td>{{ report.totals.absence_days[name] }}</td>
                     {% endfor %}
+                    {% if report.totals.fund_complete %}
+                        <td>{{ h(report.totals.fund_hours) }}</td>
+                        <td>{{ h(report.totals.holiday_reduction_hours) }}</td>
+                        <td>{{ h(report.totals.vacation_reduction_hours) }}</td>
+                        <td>{{ h(report.totals.adjusted_fund_hours) }}</td>
+                    {% else %}
+                        <td colspan="4">—</td>
+                    {% endif %}
                 </tr>
 
             </tbody>
@@ -234,6 +254,14 @@
 
         <p style="margin-top: 16px;">
             <small>
+                Fond pred odpočtom vychádza z týždenného fondu a pravidelných
+                pracovných dní každého pracovného vzťahu. Sviatok a dovolenka
+                odpočítajú pomerné hodiny iba v deň, ktorý je v danom vzťahu
+                pravidelným pracovným dňom. Sviatok, počas ktorého sa v danom
+                vzťahu odpracuje smena, fond neznižuje. Ak sviatok pripadne na
+                deň dovolenky, odpočíta sa iba raz. Historické nastavenia fondu sa ukladajú s
+                dátumom platnosti.
+                <br>
                 Základná mzda je orientačný súčin hodinovej mzdy a
                 odpracovaných hodín. Nočný príplatok sa počíta zo 40 %
                 hodinovej minimálnej mzdy (50 % pri rizikovej nočnej práci),

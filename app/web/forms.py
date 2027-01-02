@@ -137,6 +137,20 @@ class EmploymentRelationshipForm(FlaskForm):
     )
     valid_from = DateField("Platný od", validators=[Optional()])
     valid_to = DateField("Platný do", validators=[Optional()])
+    schedule_valid_from = DateField(
+        "Fond a pracovné dni platné od",
+        validators=[DataRequired(message="Zadaj dátum platnosti fondu.")],
+    )
+    working_weekdays = SelectMultipleField(
+        "Pravidelné pracovné dni",
+        choices=[
+            ("0", "Pondelok"), ("1", "Utorok"), ("2", "Streda"),
+            ("3", "Štvrtok"), ("4", "Piatok"), ("5", "Sobota"),
+            ("6", "Nedeľa"),
+        ],
+        default=["0", "1", "2", "3", "4"],
+        validators=[DataRequired(message="Vyber aspoň jeden pracovný deň.")],
+    )
     student_status_confirmed = BooleanField("Potvrdzujem platný štatút študenta")
     pay_valid_from = DateField(
         "Mzdové údaje platné od", validators=[Optional()]

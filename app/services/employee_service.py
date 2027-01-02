@@ -6,10 +6,17 @@ Riadky zamestnanca (``get_employee`` / ``get_employees``) sú SQLAlchemy
 ``branch_name``, ``birth_date``. Používaj názvy (``employee.active``), nie indexy.
 """
 
+from datetime import date
+
 from sqlalchemy import select
 
 from app.extensions import db
-from app.orm_models import Branch, Employee, EmploymentRelationship
+from app.orm_models import (
+    Branch,
+    Employee,
+    EmploymentRelationship,
+    EmploymentWorkSchedule,
+)
 
 
 def add_employee(
@@ -44,16 +51,25 @@ def add_employee(
 
     db.session.add(employee)
     db.session.flush()
-    db.session.add(
-        EmploymentRelationship(
-            employee_id=employee.id,
-            relationship_type="employment",
-            title=position,
-            weekly_hours=weekly_hours,
-            is_default=1,
-            student_status_confirmed=0,
-        )
+    relationship = EmploymentRelationship(
+        employee_id=employee.id,
+        relationship_type="employment",
+        title=position,
+        weekly_hours=weekly_hours,
+        is_default=1,
+        student_status_confirmed=0,
     )
+    db.session.add(relationship)
+    db.session.flush()
+    if weekly_hours is not None:
+        db.session.add(
+            EmploymentWorkSchedule(
+                employment_relationship_id=relationship.id,
+                valid_from=date.today().isoformat(),
+                weekly_hours=float(weekly_hours),
+                working_weekdays="1111100",
+            )
+        )
     db.session.commit()
 
     return employee.id
@@ -142,6 +158,13 @@ def update_employee(
         if default_relationship is not None:
             default_relationship.title = position
             default_relationship.weekly_hours = weekly_hours
+            from app.services.employment_service import record_employment_work_schedule
+
+            schedules = list(default_relationship.work_schedules)
+            weekdays = schedules[-1].working_weekdays if schedules else "1111100"
+            record_employment_work_schedule(
+                default_relationship.id, weekly_hours, weekdays
+            )
 
     db.session.commit()
 
