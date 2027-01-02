@@ -50,6 +50,7 @@ from app.services.employment_service import (
     RELATIONSHIP_TYPE_LABELS,
     add_employment_relationship,
     get_employee_employment_relationships,
+    get_employment_pay_rates,
     get_employment_relationship,
     update_employment_relationship,
 )
@@ -235,6 +236,8 @@ def add_employment_relationship_page(employee_id):
                 employee_id, form.relationship_type.data, form.title.data,
                 form.weekly_hours.data, form.valid_from.data,
                 form.valid_to.data, form.student_status_confirmed.data,
+                form.pay_valid_from.data, form.hourly_wage.data,
+                form.average_hourly_earnings.data, form.night_work_risk.data,
             )
         except (ValueError, TypeError) as error:
             flash(str(error), "error")
@@ -244,7 +247,7 @@ def add_employment_relationship_page(employee_id):
 
     return render_template(
         "employment_relationship_form.html", employee=employee, form=form,
-        page_title="Pridať pracovný vzťah",
+        pay_rates=[], page_title="Pridať pracovný vzťah",
     )
 
 
@@ -270,6 +273,21 @@ def edit_employment_relationship_page(employee_id, relationship_id):
         form.student_status_confirmed.data = bool(
             relationship.student_status_confirmed
         )
+        pay_rates = get_employment_pay_rates(relationship_id)
+        if pay_rates:
+            latest_rate = pay_rates[0]
+            form.pay_valid_from.data = date.fromisoformat(latest_rate.valid_from)
+            form.hourly_wage.data = (
+                float(latest_rate.hourly_wage)
+                if latest_rate.hourly_wage is not None else None
+            )
+            form.average_hourly_earnings.data = (
+                float(latest_rate.average_hourly_earnings)
+                if latest_rate.average_hourly_earnings is not None else None
+            )
+            form.night_work_risk.data = bool(latest_rate.night_work_risk)
+    else:
+        pay_rates = get_employment_pay_rates(relationship_id)
 
     if form.validate_on_submit():
         try:
@@ -278,6 +296,8 @@ def edit_employment_relationship_page(employee_id, relationship_id):
                 form.title.data, form.weekly_hours.data,
                 form.valid_from.data, form.valid_to.data,
                 form.student_status_confirmed.data,
+                form.pay_valid_from.data, form.hourly_wage.data,
+                form.average_hourly_earnings.data, form.night_work_risk.data,
             )
         except (ValueError, TypeError) as error:
             flash(str(error), "error")
@@ -287,7 +307,7 @@ def edit_employment_relationship_page(employee_id, relationship_id):
 
     return render_template(
         "employment_relationship_form.html", employee=employee,
-        relationship=relationship, form=form,
+        relationship=relationship, form=form, pay_rates=pay_rates,
         page_title="Upraviť pracovný vzťah",
     )
 

@@ -54,6 +54,55 @@
             </div>
         </div>
 
+        <hr>
+        <h2>Mzdové údaje</h2>
+        <p><small>Údaje patria výhradne k tomuto pracovnému vzťahu. Pri zmene mzdy alebo priemerného zárobku zadaj nový dátum platnosti; staršie hodnoty zostanú zachované pre historické reporty. Hodinová mzda a priemerný zárobok sa zadávajú samostatne a môžu zostať prázdne, ak ich zatiaľ nemáš k dispozícii.</small></p>
+
+        <div class="form-group">
+            <label for="pay_valid_from">Mzdové údaje platné od</label>
+            <input type="date" id="pay_valid_from" name="pay_valid_from" value="{{ form.pay_valid_from.data.isoformat() if form.pay_valid_from.data else '' }}">
+            {% for error in form.pay_valid_from.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;">
+            <div class="form-group">
+                <label for="hourly_wage">Základná hodinová mzda / odmena (€)</label>
+                <input type="number" id="hourly_wage" name="hourly_wage" min="0.01" max="1000" step="0.0001" value="{{ form.hourly_wage.data if form.hourly_wage.data is not none else '' }}" placeholder="Napr. 8,50">
+                {% for error in form.hourly_wage.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+            </div>
+            <div class="form-group">
+                <label for="average_hourly_earnings">Priemerný hodinový zárobok (€) – pracovný pomer</label>
+                <input type="number" id="average_hourly_earnings" name="average_hourly_earnings" min="0.01" max="1000" step="0.0001" value="{{ form.average_hourly_earnings.data if form.average_hourly_earnings.data is not none else '' }}" placeholder="Napr. 9,20">
+                {% for error in form.average_hourly_earnings.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label style="font-weight:normal;">
+                <input type="checkbox" name="night_work_risk" value="y" {% if form.night_work_risk.data %}checked{% endif %}>
+                Riziková nočná práca (príplatok 50 % minimálnej hodinovej mzdy namiesto 40 %)
+            </label>
+        </div>
+
+        {% if pay_rates %}
+            <h3>História mzdových údajov</h3>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead><tr><th>Platné od</th><th>Hodinová mzda / odmena</th><th>Priemerný zárobok</th><th>Nočná práca</th></tr></thead>
+                    <tbody>
+                    {% for rate in pay_rates %}
+                        <tr>
+                            <td>{{ rate.valid_from }}</td>
+                            <td>{{ '%.4f'|format(rate.hourly_wage) if rate.hourly_wage is not none else '—' }} €</td>
+                            <td>{{ '%.4f'|format(rate.average_hourly_earnings) if rate.average_hourly_earnings is not none else '—' }} €</td>
+                            <td>{{ 'Riziková (50 %)' if rate.night_work_risk else 'Bežná (40 %)' }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+
         <div class="form-group" id="student-status-group">
             <label style="font-weight:normal;">
                 <input type="checkbox" name="student_status_confirmed" value="y"

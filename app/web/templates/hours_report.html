@@ -10,6 +10,10 @@
     {{ ('%.2f' % value)|replace('.', ',') }}
 {%- endmacro %}
 
+{% macro eur(value, complete=true) -%}
+    {% if complete %}{{ ('%.2f' % value)|replace('.', ',') }} €{% else %}—{% endif %}
+{%- endmacro %}
+
 <div class="page-header">
 
     <div>
@@ -17,8 +21,8 @@
 
         <p>
             Mesačný súhrn hodín na zamestnanca - podklad pre mzdy. Smena
-            sa počíta do mesiaca podľa dátumu jej začiatku, hodiny sú bez
-            odpočítania prestávok.
+            sa počíta do mesiaca podľa dátumu jej začiatku. Odpracované
+            hodiny sú po odpočítaní evidovanej neplatenej prestávky.
         </p>
     </div>
 
@@ -158,7 +162,13 @@
                     <th>Nočné<br><small>22–06</small></th>
                     <th>Sobota</th>
                     <th>Nedeľa</th>
-                    <th>Sviatok</th>
+                    <th>Sviatok<br><small>hod.</small></th>
+                    <th>Základná mzda</th>
+                    <th>Príplatok noc</th>
+                    <th>Príplatok sobota</th>
+                    <th>Príplatok nedeľa</th>
+                    <th>Príplatok sviatok</th>
+                    <th>Príplatky spolu</th>
                     {% for name in absence_columns %}
                         <th>{{ name }}<br><small>prac. dní</small></th>
                     {% endfor %}
@@ -181,6 +191,12 @@
                         <td>{{ h(row.saturday) }}</td>
                         <td>{{ h(row.sunday) }}</td>
                         <td>{{ h(row.holiday) }}</td>
+                        <td>{{ eur(row.base_wage, row.base_wage_complete) }}</td>
+                        <td>{{ eur(row.night_premium, row.night_premium_complete) }}</td>
+                        <td>{{ eur(row.saturday_premium, row.saturday_premium_complete) }}</td>
+                        <td>{{ eur(row.sunday_premium, row.sunday_premium_complete) }}</td>
+                        <td>{{ eur(row.holiday_premium, row.holiday_premium_complete) }}</td>
+                        <td><strong>{{ eur(row.total_premiums, row.total_premiums_complete) }}</strong></td>
                         {% for name in absence_columns %}
                             <td>{{ row.absence_days[name] }}</td>
                         {% endfor %}
@@ -199,6 +215,12 @@
                     <td>{{ h(report.totals.saturday) }}</td>
                     <td>{{ h(report.totals.sunday) }}</td>
                     <td>{{ h(report.totals.holiday) }}</td>
+                    <td>{{ eur(report.totals.base_wage, report.totals.base_wage_complete) }}</td>
+                    <td>{{ eur(report.totals.night_premium, report.totals.night_premium_complete) }}</td>
+                    <td>{{ eur(report.totals.saturday_premium, report.totals.saturday_premium_complete) }}</td>
+                    <td>{{ eur(report.totals.sunday_premium, report.totals.sunday_premium_complete) }}</td>
+                    <td>{{ eur(report.totals.holiday_premium, report.totals.holiday_premium_complete) }}</td>
+                    <td><strong>{{ eur(report.totals.total_premiums, report.totals.total_premiums_complete) }}</strong></td>
                     {% for name in absence_columns %}
                         <td>{{ report.totals.absence_days[name] }}</td>
                     {% endfor %}
@@ -212,14 +234,22 @@
 
         <p style="margin-top: 16px;">
             <small>
-                Odpracované hodiny už odpočítavajú evidovanú neplatenú
-                prestávku. Ak čas prestávky nie je zadaný, pre rozdelenie
-                príplatkov sa predpokladá jej umiestnenie v strede smeny.
-                Sobota/nedeľa a sviatok sa môžu prekrývať. Hodiny sa
-                určujú podľa skutočných kalendárnych dní, cez ktoré smena
-                prechádza. Export .xlsx obsahuje aj list so všetkými
-                smenami a poznámky k výpočtu. Prehľad je podklad, nie
-                mzdový výpočet.
+                Základná mzda je orientačný súčin hodinovej mzdy a
+                odpracovaných hodín. Nočný príplatok sa počíta zo 40 %
+                hodinovej minimálnej mzdy (50 % pri rizikovej nočnej práci),
+                sobota z 50 % a nedeľa zo 100 % hodinovej minimálnej mzdy.
+                Sviatok sa pri pracovnom pomere počíta zo 100 % priemerného
+                hodinového zárobku; pri dohodách najmenej z hodinovej
+                minimálnej mzdy. Sadzby sú štandardné zákonné minimá; report automaticky neuplatňuje
+                dohodnuté znížené sadzby, mzdu vedúceho zamestnanca
+                zohľadňujúcu príplatky ani náhradné voľno za sviatok. Na
+                pracoviskách s nočnými zmenami zákon určuje začiatok soboty
+                a nedele osobitne podľa prvej rannej zmeny; tento prehľad
+                zatiaľ používa kalendárne dni. Ak chýba potrebný mzdový údaj,
+                suma sa zobrazí ako „—“.
+                Priemerný zárobok a hodinová mzda sa vyberajú podľa dátumu
+                platnosti a pracovného vzťahu konkrétnej smeny. Report je
+                podklad pre mzdy, nie finálna mzdová uzávierka.
             </small>
         </p>
 

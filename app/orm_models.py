@@ -163,12 +163,52 @@ class EmploymentRelationship(db.Model):
         "Employee", back_populates="employment_relationships"
     )
     shifts = db.relationship("Shift", back_populates="employment_relationship")
+    pay_rates = db.relationship(
+        "EmploymentPayRate",
+        back_populates="employment_relationship",
+        cascade="all, delete-orphan",
+        order_by="EmploymentPayRate.valid_from",
+    )
 
     def __repr__(self):
         return (
             f"<EmploymentRelationship {self.id} employee={self.employee_id} "
             f"{self.relationship_type} {self.title!r}>"
         )
+
+
+class EmploymentPayRate(db.Model):
+    """Historické mzdové údaje platné od konkrétneho dátumu.
+
+    Každý záznam nahrádza predchádzajúce hodnoty od ``valid_from``;
+    staršie záznamy zostávajú zachované pre historické reporty.
+    """
+
+    __tablename__ = "employment_pay_rates"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "employment_relationship_id", "valid_from",
+            name="uq_employment_pay_rate_valid_from",
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    employment_relationship_id = db.Column(
+        db.Integer,
+        db.ForeignKey("employment_relationships.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    valid_from = db.Column(db.String, nullable=False)
+    hourly_wage = db.Column(db.Numeric(10, 4), nullable=True)
+    average_hourly_earnings = db.Column(db.Numeric(10, 4), nullable=True)
+    night_work_risk = db.Column(
+        db.Integer, nullable=False, default=0, server_default="0"
+    )
+    created_at = db.Column(db.String, nullable=True)
+
+    employment_relationship = db.relationship(
+        "EmploymentRelationship", back_populates="pay_rates"
+    )
 
 
 class Department(db.Model):

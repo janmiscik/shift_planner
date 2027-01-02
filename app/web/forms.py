@@ -138,6 +138,18 @@ class EmploymentRelationshipForm(FlaskForm):
     valid_from = DateField("Platný od", validators=[Optional()])
     valid_to = DateField("Platný do", validators=[Optional()])
     student_status_confirmed = BooleanField("Potvrdzujem platný štatút študenta")
+    pay_valid_from = DateField(
+        "Mzdové údaje platné od", validators=[Optional()]
+    )
+    hourly_wage = FloatField(
+        "Základná hodinová mzda / odmena (€)",
+        validators=[Optional(), NumberRange(min=0.01, max=1000)],
+    )
+    average_hourly_earnings = FloatField(
+        "Priemerný hodinový zárobok (€) – pracovný pomer",
+        validators=[Optional(), NumberRange(min=0.01, max=1000)],
+    )
+    night_work_risk = BooleanField("Riziková nočná práca (50 % namiesto 40 %)")
 
 
 class EmployeeDepartmentForm(FlaskForm):

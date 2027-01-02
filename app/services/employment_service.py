@@ -1,16 +1,16 @@
 """Evidencia pracovných pomerov a dohôd jednej osoby.
 
 Pracovný vzťah je samostatný od multiskill priradenia k oddeleniu.
-Služba zatiaľ tvorí dátovú vrstvu; používateľské obrazovky a výber
-vzťahu pri plánovaní smeny nadviažu v ďalšej fáze.
+Služba spravuje aj historické mzdové údaje platné od konkrétneho dátumu.
 """
 
-from datetime import date
+from datetime import UTC, date, datetime
+from decimal import Decimal, InvalidOperation
 
 from sqlalchemy import select
 
 from app.extensions import db
-from app.orm_models import EmploymentRelationship
+from app.orm_models import EmploymentPayRate, EmploymentRelationship
 
 RELATIONSHIP_TYPES = {
     "employment",
@@ -35,6 +35,69 @@ def _normalise_date(value):
     if isinstance(value, date):
         return value.isoformat()
     return date.fromisoformat(str(value)).isoformat()
+
+
+def _normalise_money(value, label):
+    if value in (None, ""):
+        return None
+    try:
+        amount = Decimal(str(value)).quantize(Decimal("0.0001"))
+    except (InvalidOperation, TypeError, ValueError) as error:
+        raise ValueError(f"{label} musí byť platné číslo.") from error
+    if not amount.is_finite() or amount <= 0 or amount > Decimal(1000):
+        raise ValueError(f"{label} musí byť väčšia ako 0 a najviac 1 000 €.")
+    return amount
+
+
+def _upsert_employment_pay_rate(
+    relationship_id, pay_valid_from, hourly_wage,
+    average_hourly_earnings, night_work_risk,
+):
+    hourly_wage = _normalise_money(hourly_wage, "Hodinová mzda")
+    average_hourly_earnings = _normalise_money(
+        average_hourly_earnings, "Priemerný hodinový zárobok"
+    )
+    if (
+        hourly_wage is None
+        and average_hourly_earnings is None
+        and pay_valid_from in (None, "")
+        and not night_work_risk
+    ):
+        return None
+    if pay_valid_from in (None, ""):
+        raise ValueError("Pri mzdových údajoch zadaj dátum platnosti od.")
+
+    valid_from = _normalise_date(pay_valid_from)
+    rate = db.session.execute(
+        select(EmploymentPayRate).where(
+            EmploymentPayRate.employment_relationship_id
+            == int(relationship_id),
+            EmploymentPayRate.valid_from == valid_from,
+        )
+    ).scalars().first()
+    if rate is None:
+        rate = EmploymentPayRate(
+            employment_relationship_id=int(relationship_id),
+            valid_from=valid_from,
+        )
+        db.session.add(rate)
+
+    rate.hourly_wage = hourly_wage
+    rate.average_hourly_earnings = average_hourly_earnings
+    rate.night_work_risk = 1 if night_work_risk else 0
+    rate.created_at = datetime.now(UTC).isoformat()
+    return rate
+
+
+def get_employment_pay_rates(relationship_id):
+    """Vráti mzdovú históriu pracovného vzťahu od najnovšej."""
+    return db.session.execute(
+        select(EmploymentPayRate)
+        .where(
+            EmploymentPayRate.employment_relationship_id == int(relationship_id)
+        )
+        .order_by(EmploymentPayRate.valid_from.desc(), EmploymentPayRate.id.desc())
+    ).scalars().all()
 
 
 def _validate_relationship(
@@ -65,11 +128,7 @@ def _validate_relationship(
     if relationship_type == "dpc" and weekly_hours is not None and weekly_hours > 10:
         raise ValueError("DPČ môže mať najviac 10 hodín týždenne.")
 
-    if (
-        relationship_type == "seasonal_dpc"
-        and weekly_hours is not None
-        and weekly_hours > 40
-    ):
+    if relationship_type == "seasonal_dpc" and weekly_hours is not None and weekly_hours > 40:
         raise ValueError(
             "Pri sezónnej DPČ nesmie priemer prekročiť 40 hodín týždenne."
         )
@@ -180,8 +239,12 @@ def add_employment_relationship(
     valid_from=None,
     valid_to=None,
     student_status_confirmed=False,
+    pay_valid_from=None,
+    hourly_wage=None,
+    average_hourly_earnings=None,
+    night_work_risk=False,
 ):
-    """Pridá ďalší pracovný pomer alebo dohodu osobe."""
+    """Pridá pracovný vzťah a prípadné prvé mzdové údaje."""
 
     from app.orm_models import Employee
 
@@ -216,6 +279,11 @@ def add_employment_relationship(
         student_status_confirmed=1 if student_status_confirmed else 0,
     )
     db.session.add(relationship)
+    db.session.flush()
+    _upsert_employment_pay_rate(
+        relationship.id, pay_valid_from, hourly_wage,
+        average_hourly_earnings, night_work_risk,
+    )
     db.session.commit()
     return relationship.id
 
@@ -228,6 +296,10 @@ def update_employment_relationship(
     valid_from=None,
     valid_to=None,
     student_status_confirmed=False,
+    pay_valid_from=None,
+    hourly_wage=None,
+    average_hourly_earnings=None,
+    night_work_risk=False,
 ):
     relationship = get_employment_relationship(relationship_id)
     if relationship is None:
@@ -260,6 +332,10 @@ def update_employment_relationship(
     relationship.valid_to = valid_to
     relationship.student_status_confirmed = (
         1 if student_status_confirmed else 0
+    )
+    _upsert_employment_pay_rate(
+        relationship.id, pay_valid_from, hourly_wage,
+        average_hourly_earnings, night_work_risk,
     )
     db.session.commit()
     return True

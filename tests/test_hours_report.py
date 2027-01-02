@@ -15,7 +15,7 @@ from app.services.holiday_service import (
     slovak_public_holidays,
     working_days_between,
 )
-from app.services.report_service import split_shift_hours
+from app.services.report_service import calculate_shift_pay, split_shift_hours
 
 # ---------------------------------------------------------------------
 # Sviatky a pracovné dni
@@ -138,6 +138,94 @@ def test_split_shift_hours(shift_date, start, end, total, night, saturday, sunda
         {"total": total, "night": night, "saturday": saturday,
          "sunday": sunday, "holiday": holiday}
     )
+
+
+@pytest.mark.parametrize(
+    "year, night_risk, expected_night",
+    [
+        (2027, False, 17.88),
+        (2027, True, 22.34),
+    ],
+)
+def test_shift_premium_amounts_use_year_minimum_wage_and_night_risk(
+    year, night_risk, expected_night
+):
+    split = {
+        "total": 8.0, "night": 8.0, "saturday": 6.0,
+        "sunday": 0.0, "holiday": 0.0,
+    }
+    result = calculate_shift_pay(
+        split, year, hourly_wage=10, average_hourly_earnings=12.5,
+        night_work_risk=night_risk,
+    )
+
+    assert result["base_wage"] == pytest.approx(80.0)
+    assert result["night_premium"] == pytest.approx(
+        8 * 5.586 * (0.5 if night_risk else 0.4)
+    )
+    assert round(result["night_premium"], 2) == expected_night
+    assert result["saturday_premium"] == pytest.approx(6 * 5.586 * 0.5)
+    assert result["holiday_premium"] == 0.0
+
+
+def test_night_premium_uses_minimum_wage_for_each_calendar_year():
+    split = split_shift_hours(
+        "2026-12-31", "22:00", "06:00", include_yearly=True
+    )
+    result = calculate_shift_pay(
+        split, 2026, hourly_wage=10, average_hourly_earnings=12.5,
+        night_work_risk=False,
+    )
+    expected_night = 2 * 5.259 * 0.4 + 6 * 5.586 * 0.4
+    assert result["night_premium"] == pytest.approx(expected_night)
+    assert result["holiday_premium"] == pytest.approx(6 * 12.5)
+
+
+def test_holiday_premium_uses_average_hourly_earnings():
+    split = {
+        "total": 8.0, "night": 0.0, "saturday": 0.0,
+        "sunday": 0.0, "holiday": 8.0,
+    }
+    result = calculate_shift_pay(
+        split, 2027, hourly_wage=10, average_hourly_earnings=12.5
+    )
+    assert result["base_wage"] == pytest.approx(80.0)
+    assert result["holiday_premium"] == pytest.approx(100.0)
+    assert result["holiday_premium_complete"] is True
+
+
+def test_missing_pay_rate_does_not_assume_non_risky_night_work():
+    split = {
+        "total": 8.0, "night": 8.0, "saturday": 0.0,
+        "sunday": 0.0, "holiday": 0.0,
+    }
+    result = calculate_shift_pay(split, 2027, night_work_risk=None)
+    assert result["night_premium"] is None
+    assert result["night_premium_complete"] is False
+    assert result["saturday_premium_complete"] is True
+    assert result["sunday_premium_complete"] is True
+
+
+def test_agreement_holiday_premium_uses_hourly_minimum_wage():
+    split = {
+        "total": 8.0, "night": 0.0, "saturday": 0.0,
+        "sunday": 0.0, "holiday": 8.0,
+    }
+    result = calculate_shift_pay(
+        split, 2027, hourly_wage=8.0, relationship_type="dpc"
+    )
+    assert result["holiday_premium"] == pytest.approx(8 * 5.586)
+    assert result["holiday_premium_complete"] is True
+
+
+def test_missing_average_earnings_marks_holiday_premium_incomplete():
+    split = {
+        "total": 8.0, "night": 0.0, "saturday": 0.0,
+        "sunday": 0.0, "holiday": 8.0,
+    }
+    result = calculate_shift_pay(split, 2027, hourly_wage=10)
+    assert result["holiday_premium"] is None
+    assert result["holiday_premium_complete"] is False
 
 
 def test_split_shift_hours_subtracts_break_from_the_correct_pay_categories():
@@ -432,13 +520,14 @@ def test_xlsx_export(hw):
     anna = next(row for row in overview if row[0] == "Anna Prvá")
     assert anna[1] == "Košice" and anna[2] == 6 and anna[3] == 41.5
     assert anna[4] == 22.5 and anna[5] == 7.5 and anna[6] == 5.5 and anna[7] == 0
-    assert anna[8] == 3                      # dovolenka, prac. dni
+    assert anna[8] == "—"                    # hodinová mzda zatiaľ nie je zadaná
+    assert anna[14] == 3                     # dovolenka, prac. dni
 
     assert overview[-1][0] == "Spolu" and overview[-1][3] == 61.5
 
     details = list(workbook["Smeny"].iter_rows(values_only=True))
     assert len(details) - 1 == 9
-    assert any(row[0] == "Anna Prvá" and row[15] == "koncept" for row in details[1:])
+    assert any(row[0] == "Anna Prvá" and row[25] == "koncept" for row in details[1:])
 
     notes = " ".join(str(c) for row in workbook["Poznámky"].iter_rows(values_only=True) for c in row if c)
     assert "dátumu jej začiatku" in notes and "Pracovných dní v mesiaci: 22" in notes
@@ -477,3 +566,46 @@ def test_csv_export(hw):
 
     manager_text = login(hw, "mgr_a", "managerpass1").get("/reports/hours/export.csv?year=2026&month=9").data.decode("utf-8")
     assert "Boris Druhý" not in manager_text
+
+
+def test_monthly_report_calculates_relationship_specific_wage_and_holiday_bonus(hw):
+    from sqlalchemy import select
+
+    from app.extensions import db
+    from app.orm_models import EmploymentRelationship
+    from app.services.employment_service import update_employment_relationship
+    from app.services.report_service import build_hours_report
+
+    with hw.app_context():
+        relationship = db.session.execute(
+            select(EmploymentRelationship).where(
+                EmploymentRelationship.employee_id == hw.test_ids["anna"],
+                EmploymentRelationship.is_default == 1,
+            )
+        ).scalars().one()
+        update_employment_relationship(
+            relationship.id, relationship.relationship_type, relationship.title,
+            relationship.weekly_hours, relationship.valid_from,
+            relationship.valid_to, bool(relationship.student_status_confirmed),
+            "2026-01-01", 10.0, 12.5, False,
+        )
+        update_employment_relationship(
+            relationship.id, relationship.relationship_type, relationship.title,
+            relationship.weekly_hours, relationship.valid_from,
+            relationship.valid_to, bool(relationship.student_status_confirmed),
+            "2026-05-01", 12.0, 14.5, False,
+        )
+
+        result = build_hours_report(2026, 5)
+        anna = next(
+            row for row in result.rows
+            if row.employee_id == hw.test_ids["anna"]
+        )
+
+        # 1. máj 2026 má 7,5 čistej hodiny po odpočítaní prestávky.
+        # Použije novú sadzbu platnú od 1. mája, nie januárovú sadzbu.
+        assert anna.base_wage == pytest.approx(90.0)
+        assert anna.holiday_premium == pytest.approx(108.75)
+        assert anna.total_premiums == pytest.approx(108.75)
+        assert anna.base_wage_complete is True
+        assert anna.holiday_premium_complete is True
