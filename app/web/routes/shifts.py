@@ -54,6 +54,7 @@ from app.services.shift_service.timing import (
     default_break_minutes,
     default_break_start_time,
 )
+from app.services.weekly_rest import weekly_rest_warning
 from app.web.core import bp
 from app.web.forms import (
     ShiftForm,
@@ -80,6 +81,13 @@ def _warn_about_availability(employee_id, shift_date, start_time, end_time):
 
     if conflicts:
         flash(warning_text(conflicts), "warning")
+
+
+def _warn_about_weekly_rest(employee_id, shift_date):
+    """Priebežne upozorní na týždeň bez základného víkendového odpočinku."""
+    warning = weekly_rest_warning(employee_id, shift_date)
+    if warning:
+        flash(warning, "warning")
 
 
 def _month_period(raw_month):
@@ -393,6 +401,7 @@ def add_shift_page():
         )
 
     _warn_about_availability(employee_id, shift_date, start_time, end_time)
+    _warn_about_weekly_rest(employee_id, shift_date)
 
     return redirect("/shifts")
 
@@ -529,6 +538,7 @@ def edit_shift_page(shift_id):
         )
 
     _warn_about_availability(employee_id, shift_date, start_time, end_time)
+    _warn_about_weekly_rest(employee_id, shift_date)
 
     return redirect("/shifts")
 

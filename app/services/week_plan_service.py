@@ -342,6 +342,26 @@ def _run_plan(entries, target_monday, commit):
             if conflicts:
                 row.warnings.extend(conflicts)
 
+        # Týždenný odpočinok sa kontroluje až po vložení všetkých smien
+        # z plánu. Kontrola pri jednotlivej smene by nesprávne blokovala
+        # poslednú smenu pred plánovaným víkendovým voľnom.
+        from app.services.weekly_rest import has_weekly_rest_in_week
+
+        planned_employee_ids = {
+            row.entry.employee_id for row in rows if row.status == "create"
+        }
+        for planned_employee_id in planned_employee_ids:
+            if not has_weekly_rest_in_week(planned_employee_id, target_monday):
+                warning = (
+                    "§ 93 ods. 1: rozvrh zatiaľ neobsahuje dva celé po sebe "
+                    "nasledujúce dni odpočinku v sobotu a nedeľu alebo "
+                    "v nedeľu a pondelok. Skontrolujte celý týždenný rozvrh."
+                )
+                for planned_row in rows:
+                    if (planned_row.status == "create" and
+                            planned_row.entry.employee_id == planned_employee_id):
+                        planned_row.warnings.append(warning)
+
         if commit:
             db.session.commit()
         else:

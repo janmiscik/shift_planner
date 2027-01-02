@@ -36,7 +36,6 @@ MAX_WEEKLY_HOURS_WITH_OVERTIME = float(
 # limitom všetkých pracovných režimov.
 MAX_SHIFT_HOURS = float(os.environ.get("MAX_SHIFT_HOURS", "12"))
 
-
 def has_shift_collision(
     employee_id,
     shift_date,
@@ -437,6 +436,7 @@ def validate_shift(
             f"{rest_after:.1f} h odpočinku (Zákonník práce vyžaduje "
             f"aspoň {required_rest_hours:.0f} h)."
         )
+
 
     absence = get_employee_absence_on_date(employee_id, shift_date)
 

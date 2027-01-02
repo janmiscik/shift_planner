@@ -54,6 +54,7 @@ from app.services.shift_service.timing import (
     shift_datetime_range,
     shift_work_intervals,
 )
+from app.services.weekly_rest import weekly_rest_warning
 from app.web.core import bp
 from app.web.helpers import (
     _accessible_branches,
@@ -344,10 +345,14 @@ def api_move_shift(shift_id):
     conflicts = shift_conflicts(shift.employee_id, new_date, new_start, new_end)
 
     response = {"ok": True}
+    rest_warning = weekly_rest_warning(shift.employee_id, new_date)
+    if rest_warning:
+        response["warnings"] = [rest_warning]
+
 
     # Pole "warnings" sa pridá len ak upozornenie existuje (odpoveď
     # bez upozornenia ostáva rovnaká ako doteraz).
     if conflicts:
-        response["warnings"] = [warning_text(conflicts)]
+        response.setdefault("warnings", []).append(warning_text(conflicts))
 
     return jsonify(response)

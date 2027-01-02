@@ -16,7 +16,7 @@ Vymieňať sa dajú len ZVEREJNENÉ smeny (zamestnanec nevidí koncepty) a
 len budúce. Smena môže byť naraz v jednej otvorenej žiadosti.
 """
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import aliased
@@ -32,6 +32,7 @@ from app.orm_models import (
 from app.services.availability_service import shift_conflicts
 from app.services.concurrency import lock_employees_for_write
 from app.services.shift_service import validate_shift
+from app.services.weekly_rest import weekly_rest_warning
 
 STATUS_PENDING_COLLEAGUE = "pending_colleague"
 STATUS_PENDING_MANAGER = "pending_manager"
@@ -427,8 +428,22 @@ def approve_swap(swap_id, user_id, decision_note=None, today=None):
 
     notify_swap_decided(swap.id)
 
-    # Nedostupnosť je mäkké obmedzenie: výmenu neblokuje, len upozorní.
+    # Nedostupnosť a týždenný odpočinok sú upozornenia po úspešnej výmene.
     warnings = []
+    checked_weeks = set()
+    for shift, owner in ((offered, colleague), (counter, proposer)):
+        if shift is None:
+            continue
+        shift_day = date.fromisoformat(shift.shift_date)
+        week_key = (owner.id, shift_day - timedelta(days=shift_day.weekday()))
+        if week_key in checked_weeks:
+            continue
+        checked_weeks.add(week_key)
+        rest_warning = weekly_rest_warning(owner.id, shift.shift_date)
+        if rest_warning:
+            warnings.append(
+                f"{_employee_name(owner)} ({shift_text(shift)}): {rest_warning}"
+            )
 
     for shift, owner in ((offered, colleague), (counter, proposer)):
         if shift is None:
